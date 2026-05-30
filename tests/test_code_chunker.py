@@ -124,6 +124,24 @@ def test_cgi_court(chemin_mini_corpus):
     assert res.chunks[0].reference == "CGI, art. 964"
 
 
+def test_cgi_faux_marqueurs_romains_c(chemin_mini_corpus):
+    # 199 terdecies-0 A porte des sous-points lettrés « C.- » (or C est un chiffre romain=100) :
+    # la validation de séquence doit les ignorer, garder les paragraphes I..X et ne produire AUCUN
+    # doublon d'identifiant (le découpage est resté sur une seule couche).
+    res = CodeChunker.depuis_fichier(chemin_mini_corpus / "codes" / "CGI_199-terdecies-0-A.json")
+    ids = [c.id for c in res.chunks]
+    assert len(ids) == len(set(ids))  # aucun id dupliqué
+    refs = {c.reference for c in res.chunks}
+    assert "CGI, art. 199 terdecies-0 A, § C" not in refs  # « C » = sous-point lettré, pas un §
+    # paragraphes en vigueur conservés (VII et VIII sont « (Abrogé) » → exclus, CHUNK-3)
+    for r in ("I", "II", "III", "IV", "V", "VI", "IX", "X"):
+        assert f"CGI, art. 199 terdecies-0 A, § {r}" in refs
+    for r in ("VII", "VIII"):
+        assert f"CGI, art. 199 terdecies-0 A, § {r}" not in refs
+    for c in res.chunks:
+        assert c.source == "CGI"
+
+
 def test_prefixe_indexation_documents(res_l533_12):
     c = res_l533_12.chunks[0]
     indexe = c.texte_a_indexer()

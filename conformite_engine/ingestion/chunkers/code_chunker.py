@@ -59,6 +59,17 @@ _URL = "https://www.legifrance.gouv.fr/codes/article_lc/{}"
 
 # label romain (pour le rendu de référence : « § II » côté CGI)
 _EST_ROMAIN = re.compile(r"[IVXLC]+(?: (?:bis|ter|quater))?$")
+_ROMAINS = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+_RANG_SUFFIXE = {"": 0, "bis": 1, "ter": 2, "quater": 3}
+
+
+def _romain_vers_int(s: str) -> int:
+    total = prev = 0
+    for ch in reversed(s.upper()):
+        v = _ROMAINS.get(ch, 0)
+        total += -v if v < prev else v
+        prev = max(prev, v)
+    return total
 
 
 def _est_stub(texte: str) -> bool:
@@ -79,6 +90,24 @@ def _sequence(marqueurs: list[tuple[int, int, int, str]], premier: int) -> list[
         if valeur == attendu:
             seq.append((start, end, label))
             attendu += 1
+    return seq
+
+
+def _sequence_romaine(
+    marqueurs: list[tuple[int, int, int, int, str]],
+) -> list[tuple[int, int, str]]:
+    """Préfixe romain valide : I, II, III… (avec sous-pas bis/ter au même rang). Ignore les marqueurs
+    hors séquence — typiquement un sous-point lettré « C.- »/« L.- »/« D.- » capté à tort comme
+    romain (C=100, L=50, D=500) au milieu de paragraphes I..X."""
+    seq: list[tuple[int, int, str]] = []
+    base, rang = 0, -1
+    for start, end, valeur, rang_suf, label in marqueurs:
+        if valeur == base and rang_suf > rang:  # bis/ter du paragraphe courant
+            seq.append((start, end, label))
+            rang = rang_suf
+        elif valeur == base + 1:  # paragraphe suivant
+            seq.append((start, end, label))
+            base, rang = valeur, rang_suf
     return seq
 
 
@@ -117,12 +146,19 @@ def _subdiviser(texte: str) -> list[tuple[str | None, str]]:
     a/b/c). `label=None` = chapeau (texte en tête, avant le 1er marqueur). [] = article d'un seul
     tenant. Règle principielle, non spécifique au CGI.
     """
-    rom = list(_MARQUEUR.finditer(texte))
+    romains = [
+        (
+            m.start(),
+            m.end(),
+            _romain_vers_int(m.group(1)),
+            _RANG_SUFFIXE.get((m.group(2) or "").strip(), 0),
+            re.sub(r"\s+", " ", (m.group(1) + (m.group(2) or ""))).strip(),
+        )
+        for m in _MARQUEUR.finditer(texte)
+    ]
+    rom = _sequence_romaine(romains)
     if len(rom) >= 2:
-        marqs = [
-            (m.start(), m.end(), re.sub(r"\s+", " ", (m.group(1) + (m.group(2) or ""))).strip())
-            for m in rom
-        ]
+        marqs = rom
     elif len(texte) > _SEUIL_LONG:
         marqs = _famille_alineas(texte)
         if not marqs:
