@@ -1,0 +1,111 @@
+# patrimo-chat-conformite
+
+Assistant conversationnel **RAG** sur le corpus réglementaire des CGP français (AMF + CIF + DDA).
+Réponses sourcées article par article, indicateur de confiance, mode « je ne sais pas » assumé,
+vérificateur de citations programmatique, hallucination zéro tolérance. 4ᵉ produit PATRIMO, **premier
+RAG**. Cabinet pilote : Cabinet CGP (continuité C3).
+
+## Thèse d'architecture
+
+**Frontière LLM / déterministe, version RAG.** Toute l'indexation et tout le retrieval sont du code
+Python déterministe ; le LLM (génération, commit 3) n'intervient qu'à la fin, encadré par le contexte
+récupéré. Trois couches anti-hallucination distinctes et complémentaires : (1) confidence score
+retrieval *avant* la génération, (2) constraint au prompt *pendant*, (3) vérificateur de citations
+programmatique *après*.
+
+**Config-driven adapté au RAG.** Le moteur `conformite_engine/` ne porte aucun terme cabinet. Mais ici
+**le corpus EST le métier** : la logique de structure réglementaire (un chunker custom par source) vit
+dans le moteur, pas en YAML. `tenants/<cabinet>.yaml` (commit 6) ne porte que le branding + la
+sélection de sous-corpus.
+
+Continuité C1-C3 : français partout, `from __future__ import annotations`, dataclasses `frozen`,
+secrets via `os.environ` (jamais `st.secrets`), `__init__.py` façade avec `__all__`, tests 100 %
+offline, `requirements.txt` entièrement pinné.
+
+## Layout
+
+```
+conformite_engine/                 # moteur — zéro terme cabinet
+  config.py                        # env vars (Anthropic, Voyage, OpenAI fallback, PISTE) + CleApiManquante
+  models.py                        # @dataclass(frozen=True) Chunk + Literal Source/TypeChunk + to_chroma_metadata
+  ingestion/
+    sources.py                     # fetch fin PISTE (OAuth) + EUR-Lex (CELEX) — seed mini-corpus
+    chunkers/
+      base.py                      # ABC Chunker + fabrique de métadonnées + parent map + garde-fous bornes
+      code_chunker.py              # CMF + Code des assurances (XML PISTE → § I/II/III + parent)
+      amf_chunker.py               # doctrine AMF (détection format : QR / position / instruction)
+      dda_chunker.py               # directive UE 2016/97 (article + § ; considérants exclus)
+    embedder.py                    # embed_documents / embed_query ; Voyage (défaut) + OpenAI (fallback)
+    indexer.py                     # chunks → embed_documents → Chroma persisté + parents.json
+    smoke_index.py                 # CLI : chunk+embed+index mini-corpus, retrieval brut sur 5 questions
+  __init__.py                      # façade pure
+data/
+  mini_corpus/{codes,amf,dda}/     # fixtures committées (échantillon) — base des tests offline
+  raw/                             # dumps grande échelle (gitignored)
+chroma/                            # vector store persisté (gitignored)
+tenants/                           # cabinet-cgp.yaml = commit 6
+tests/                             # pytest, 100 % offline
+conftest.py                        # ancrage rootdir pytest
+```
+
+## Règles dures (gravées, non désactivables via YAML)
+
+- **SEC-1** : secrets via `os.environ` exclusivement (jamais `st.secrets`).
+- **CHUNK-1** : chunking structurel (hiérarchie réglementaire), jamais par taille fixe.
+- **CHUNK-2** : un chunker custom par source (CMF/Code assurances · doctrine AMF · DDA).
+- **CHUNK-3** : exclure les articles abrogés / hors-vigueur (citer un abrogé = faute conformité) ET
+  les considérants DDA (non contraignants → risque de citation comme règle).
+- **META-1** : chaque chunk porte le schéma complet de métadonnées. `reference`, `parent_id` /
+  `parent_texte_ref`, `source` sont critiques (carte source, vérif citations, redondance DDA).
+- **EMB-1** : même modèle d'embedding pour indexer ET requêter (changer = ré-index complet).
+- **EMB-2** : le préfixe de contexte (`"{hierarchie} — {reference}\n{texte}"`) s'applique aux
+  documents à l'indexation **uniquement**, jamais à la question au retrieval (`embed_documents` vs
+  `embed_query`). Préfixer la requête la déformerait.
+- **DDA-1** : redondance directive/transposition → Code des assurances **prioritaire** pour la
+  citation ; la directive est source d'appoint taggée `source=DDA`.
+
+## Variables d'environnement
+
+- `ANTHROPIC_API_KEY` (génération commit 3) · `ANTHROPIC_MODEL` (défaut `claude-sonnet-4-6`).
+- `VOYAGE_API_KEY` (embedding, requis) · `EMBEDDING_PROVIDER` (défaut `voyage`) ·
+  `EMBEDDING_MODEL` (défaut `voyage-3-large`).
+- `OPENAI_API_KEY` (fallback embedding, optionnel — non benchmarké tant qu'absent).
+- `VOYAGE_MAX_TOKENS_REQUETE` (défaut 120000) · `VOYAGE_MIN_INTERVALLE_S` (défaut 0) : cadençage Voyage
+  (sous-lots bornés en tokens + intervalle entre requêtes). Défauts permissifs en prod ; à resserrer
+  pour le palier gratuit sans carte (3 RPM / 10K TPM), ex. `=3000` / `=21` pour le smoke.
+- `PISTE_CLIENT_ID` / `PISTE_CLIENT_SECRET` / `PISTE_BASE_URL` / `PISTE_OAUTH_URL` (API Légifrance).
+  **Auth ≠ autorisation** : l'app doit être abonnée à l'API Légifrance sur piste.gouv.fr (validation
+  DILA), sinon 403 passerelle malgré un token OAuth valide.
+
+## Commandes
+
+```bash
+# Setup local
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # renseigner VOYAGE_API_KEY + PISTE_* (ANTHROPIC pour commit 3)
+
+# Tests (offline, sans réseau ni clé)
+pytest -q
+
+# Smoke : embedding + indexation + retrieval brut sur le mini-corpus (nécessite VOYAGE_API_KEY)
+python -m conformite_engine.ingestion.smoke_index
+# Palier gratuit Voyage (sans carte) : throttler pour rester sous 3 RPM / 10K TPM
+VOYAGE_MAX_TOKENS_REQUETE=3000 VOYAGE_MIN_INTERVALLE_S=21 python -m conformite_engine.ingestion.smoke_index
+```
+
+## Roadmap commits
+
+1. **Ingestion + indexation (mini-corpus)** ← EN COURS. 3 chunkers custom validés, embedder Voyage,
+   indexation Chroma, retrieval brut testé. Décision embedding tranchée.
+2. Pipeline retrieval déterministe + reranking + scoring de confiance.
+3. Couche LLM générative ancrée + vérificateur de citations programmatique + garde-fous gravés.
+4. Évaluation RAG (ragas) — golden dataset 30-50 questions, gates retrieval > 0.8 / faithfulness > 0.9.
+5. UI Streamlit chatbot (design system V4 conversationnel).
+6. Cabinet pilote (`tenants/cabinet-cgp.yaml`) + déploiement Streamlit Cloud.
+
+## Workflow de build (rappel session)
+
+- Validation du diff par Corentin **AVANT chaque `git commit`** (présenter `git status` + `git diff`).
+- Phase formation/mini-corpus AVANT l'ingestion grandeur nature (risque #7 : ne pas se précipiter).

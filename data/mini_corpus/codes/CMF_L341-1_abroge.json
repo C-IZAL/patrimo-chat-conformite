@@ -1,0 +1,215 @@
+{
+  "source": "CMF",
+  "code_libelle": "Code monétaire et financier",
+  "article": {
+    "id": "LEGIARTI000006614664",
+    "idTexte": null,
+    "type": "AUTONOME",
+    "texte": "Les ingénieurs de l'Etat ou de la collectivité départementale chargés des forêts ne peuvent entrer en fonctions qu'après avoir prêté serment devant le tribunal de première instance et avoir fait enregistrer leur commission et l'acte de prestation de leur serment au greffe dudit tribunal.",
+    "texteHtml": "<p></p>   Les ingénieurs de l'Etat ou de la collectivité départementale chargés des forêts ne peuvent entrer en fonctions qu'après avoir prêté serment devant le tribunal de première instance et avoir fait enregistrer leur commission et l'acte de prestation de leur serment au greffe dudit tribunal.<p></p><p></p>",
+    "num": "L341-1",
+    "origine": "LEGI",
+    "nature": "Article",
+    "versionArticle": "1.0",
+    "etat": "ABROGE",
+    "dateDebut": 994982400000,
+    "dateFin": 1341100800000,
+    "dateDebutExtension": 32472144000000,
+    "dateFinExtension": 32472144000000,
+    "inap": null,
+    "ordre": 42949,
+    "context": {
+      "titresTM": [
+        {
+          "debut": "1992-10-16",
+          "fin": "2016-01-01",
+          "titre": "Partie législative",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TITRE_TM",
+          "cid": "LEGISCTA000006099252",
+          "id": "LEGISCTA000006099252",
+          "etat": "ABROGE"
+        },
+        {
+          "debut": "1992-10-16",
+          "fin": "2012-07-01",
+          "titre": "Livre III : Conservation et police des biens forestiers et agroforestiers en général",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000006122047",
+          "id": "LEGISCTA000006122047",
+          "etat": "ABROGE"
+        },
+        {
+          "debut": "1992-10-16",
+          "fin": "2012-07-01",
+          "titre": "Titre IV : Constatation et poursuite des infractions",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000006138785",
+          "id": "LEGISCTA000006138785",
+          "etat": "ABROGE"
+        },
+        {
+          "debut": "1992-10-16",
+          "fin": "2012-07-01",
+          "titre": "Chapitre Ier : Dispositions générales.",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000006153024",
+          "id": "LEGISCTA000006153024",
+          "etat": "ABROGE"
+        }
+      ],
+      "nombreVersionParent": 1,
+      "longeurChemin": 44,
+      "titreTxt": [
+        {
+          "debut": "1992-10-16",
+          "fin": "2016-01-01",
+          "titre": "Code forestier de Mayotte",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TITRE_TXT",
+          "cid": "LEGITEXT000006071556",
+          "id": "LEGITEXT000006071556",
+          "etat": "ABROGE"
+        }
+      ]
+    },
+    "cid": "LEGIARTI000006614664",
+    "cidTexte": null,
+    "sectionParentCid": "LEGISCTA000006153024",
+    "sectionParentId": "LEGISCTA000006153024",
+    "sectionParentTitre": "Chapitre Ier : Dispositions générales.",
+    "fullSectionsTitre": "Partie législative",
+    "refInjection": "IG-20260114",
+    "idTechInjection": "LEGIARTI000006614664",
+    "idEli": null,
+    "idEliAlias": null,
+    "calipsos": [],
+    "textTitles": [
+      {
+        "id": "LEGITEXT000006071556",
+        "titre": "Code forestier de Mayotte",
+        "titreLong": "Code forestier de Mayotte",
+        "etat": "ABROGE",
+        "dateDebut": 719193600000,
+        "dateFin": 1451606400000,
+        "cid": "LEGITEXT000006071556",
+        "datePubli": 32472144000000,
+        "datePubliComputed": null,
+        "dateTexte": 32472144000000,
+        "dateTexteComputed": null,
+        "nature": "CODE",
+        "nor": "",
+        "num": "",
+        "numParution": "",
+        "originePubli": "",
+        "appliGeo": null,
+        "codesNomenclatures": [],
+        "visas": null,
+        "nota": null,
+        "notice": null,
+        "travauxPreparatoires": null,
+        "signataires": null,
+        "dossiersLegislatifs": [],
+        "ancienId": null,
+        "appellations": null
+      }
+    ],
+    "nota": "",
+    "notaHtml": "",
+    "activitePro": [],
+    "numeroBrochure": [],
+    "numeroBo": null,
+    "conteneurs": [],
+    "lienModifications": [
+      {
+        "textCid": "JORFTEXT000000163046",
+        "textTitle": "Ordonnance 92-1140 1992-10-12",
+        "linkType": "CODIFICATION",
+        "linkOrientation": "source",
+        "articleNum": "",
+        "articleId": "JORFTEXT000000163046",
+        "natureText": "ORDONNANCE",
+        "datePubliTexte": "1992-10-16",
+        "dateSignaTexte": "1992-10-12",
+        "dateDebutCible": "2999-01-01"
+      },
+      {
+        "textCid": "JORFTEXT000000163046",
+        "textTitle": "Ordonnance no 92-1140 du 12 octobre 1992 relative  - art. 1 () JORF 16 octobre 1992",
+        "linkType": "CREATION",
+        "linkOrientation": "source",
+        "articleNum": "1",
+        "articleId": "LEGIARTI000006614912",
+        "natureText": "ORDONNANCE",
+        "datePubliTexte": "1992-10-16",
+        "dateSignaTexte": "1992-10-12",
+        "dateDebutCible": "1992-10-16"
+      },
+      {
+        "textCid": "JORFTEXT000000407771",
+        "textTitle": "Loi n°2001-616 du 11 juillet 2001 - art. 75 (V) JORF 13 juillet 2001",
+        "linkType": "MODIFICATION",
+        "linkOrientation": "source",
+        "articleNum": "75",
+        "articleId": "LEGIARTI000006386587",
+        "natureText": "LOI",
+        "datePubliTexte": "2001-07-13",
+        "dateSignaTexte": "2001-07-11",
+        "dateDebutCible": "2001-07-13"
+      },
+      {
+        "textCid": "JORFTEXT000025213462",
+        "textTitle": "Ordonnance n°2012-92\n du 26 janvier 2012 - art. 5",
+        "linkType": "ABROGE",
+        "linkOrientation": "cible",
+        "articleNum": "5",
+        "articleId": "LEGIARTI000025243152",
+        "natureText": "ORDONNANCE",
+        "datePubliTexte": "2012-01-27",
+        "dateSignaTexte": "2012-01-26",
+        "dateDebutCible": "2012-07-01"
+      }
+    ],
+    "lienCitations": [
+      {
+        "textCid": "LEGITEXT000006071556",
+        "textTitle": "Code forestier de Mayotte - art. R*412-9 (Ab)",
+        "linkType": "CITATION",
+        "linkOrientation": "cible",
+        "articleNum": "R*412-9",
+        "articleId": "LEGIARTI000006614889",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 908841600000
+      }
+    ],
+    "lienConcordes": [],
+    "lienAutres": [],
+    "articleVersions": [
+      {
+        "id": "LEGIARTI000006614664",
+        "etat": "ABROGE",
+        "version": "1.0",
+        "dateDebut": 994982400000,
+        "dateFin": 1341100800000,
+        "numero": null,
+        "ordre": null
+      }
+    ],
+    "computedNums": [
+      "L341-1",
+      "341-1"
+    ],
+    "versionPrecedente": null,
+    "conditionDiffere": null,
+    "historique": null,
+    "surtitre": null,
+    "renvoi": null,
+    "infosComplementaires": null,
+    "infosComplementairesHtml": null,
+    "infosRestructurationBranche": null,
+    "infosRestructurationBrancheHtml": null,
+    "isMultipleVersions": false,
+    "comporteLiensSP": false
+  }
+}
