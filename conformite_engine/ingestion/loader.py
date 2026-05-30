@@ -25,6 +25,8 @@ import httpx
 
 from ..models import Source
 from .chunkers.code_chunker import _SEUIL_LONG, CodeChunker
+from .embedder import get_embedder
+from .indexer import Indexer
 from .sources import (
     TEXT_ID_CGI,
     TEXT_ID_CMF,
@@ -199,7 +201,13 @@ def afficher_dry_run(rapport: dict) -> None:
 
 
 def resoudre_cibles(client: ClientPiste, cache_dir: Path = _CACHE, delai: float = 1.0) -> list[dict]:
-    """Liste des articles cibles {source, num, id, bloc} — TOC pour CMF/assurances, /search pour CGI."""
+    """Liste des articles cibles {source, num, id, bloc} — TOC pour CMF/assurances, /search pour CGI.
+
+    Mise en cache dans data/raw/cibles.json (la résolution CGI par /search refait sinon 25 appels).
+    """
+    cache = cache_dir / "cibles.json"
+    if cache.exists():
+        return json.loads(cache.read_text("utf-8"))
     cibles: list[dict] = []
     vus: set[str] = set()
     for code in PERIMETRE_TOC:
@@ -215,6 +223,8 @@ def resoudre_cibles(client: ClientPiste, cache_dir: Path = _CACHE, delai: float 
         if aid and aid not in vus:
             vus.add(aid)
             cibles.append({"source": CGI_SOURCE, "num": num, "id": aid, "bloc": "Code général des impôts"})
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps(cibles, ensure_ascii=False, indent=2), encoding="utf-8")
     return cibles
 
 
@@ -284,13 +294,55 @@ def afficher_fetch(rapport: dict) -> None:
     print(f"\nTOTAL : {rapport['articles']} articles → {rapport['chunks']} chunks (non indexés)")
 
 
+def chunks_codes(client: ClientPiste, cache_dir: Path = _CACHE, delai: float = 0.3) -> tuple:
+    """(chunks, parents) pour tout le périmètre, depuis le cache (vérif source 24-1-1 incluse)."""
+    chunks: list = []
+    parents: dict = {}
+    for c in resoudre_cibles(client, cache_dir, delai):
+        art = _charger_article(client, c["id"], cache_dir, delai)
+        if c["num"] == _NUM_A_VERIFIER and _SECTION_EXCLUE_24 in (art.get("fullSectionsTitre", "")).lower():
+            continue  # gouvernance d'entreprise → exclu (vérifié à la source)
+        res = CodeChunker(c["source"]).decouper(art)
+        chunks += list(res.chunks)
+        parents.update(res.parents)
+    return tuple(chunks), parents
+
+
+def indexer_perimetre(client: ClientPiste, cache_dir: Path = _CACHE, chroma_dir: str | None = None):
+    """Embedde (Voyage, pleine vitesse) + indexe le périmètre codes dans Chroma. Renvoie (indexer, n)."""
+    chunks, parents = chunks_codes(client, cache_dir)
+    idx = Indexer(get_embedder(), chroma_dir=chroma_dir or str(_RACINE / "chroma"))
+    n = idx.indexer(chunks, parents)
+    return idx, n
+
+
+# questions de contrôle (fiscal + conduite) pour le retrieval de validation post-indexation
+QUESTIONS_INDEX = (
+    "Quelle est la fiscalité d'un rachat sur un contrat d'assurance-vie de plus de huit ans ?",
+    "À quelles conditions s'applique l'exonération Dutreil sur la transmission de titres de société ?",
+    "Quels actifs entrent dans l'assiette de l'impôt sur la fortune immobilière ?",
+    "Quelles obligations d'information un conseiller en investissements financiers doit-il respecter ?",
+    "Un prestataire de services d'investissement peut-il percevoir des rétrocessions de commissions ?",
+)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Loader périmètre codes (PISTE).")
-    parser.add_argument("--fetch", action="store_true", help="récupère + chunke (sinon : dry-run énumération)")
+    parser.add_argument("--fetch", action="store_true", help="récupère + chunke (pas d'embedding)")
+    parser.add_argument("--index", action="store_true", help="embedde + indexe dans Chroma + retrieval de contrôle")
     args = parser.parse_args()
     client = ClientPiste()
     try:
-        if args.fetch:
+        if args.index:
+            idx, n = indexer_perimetre(client)
+            print(f"Indexé : {n} chunks codes → Chroma ({idx.compter()} dans la collection).\n")
+            for q in QUESTIONS_INDEX:
+                print("=" * 100)
+                print("Q:", q)
+                for h in idx.rechercher(q, n=4):
+                    print(f"  [{h['distance']:.3f}] {h['source']:16} {h['reference']:34} {h['extrait'][:70]!r}")
+            print("=" * 100)
+        elif args.fetch:
             afficher_fetch(fetch_et_chunk(client))
         else:
             afficher_dry_run(enumerer(client))
