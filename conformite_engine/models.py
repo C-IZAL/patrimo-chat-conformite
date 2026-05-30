@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-Source = Literal["CMF", "Code assurances", "Doctrine AMF", "DDA"]
+Source = Literal["CMF", "Code assurances", "CGI", "Doctrine AMF", "DDA"]
 TypeChunk = Literal[
     "paragraphe", "article", "QR", "position", "recommandation", "instruction"
 ]

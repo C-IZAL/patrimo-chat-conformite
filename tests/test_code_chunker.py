@@ -79,6 +79,51 @@ def test_metadonnees_et_vigueur(res_l533_12):
         assert c.url.endswith(c.parent_id)
 
 
+def test_cgi_multi_paragraphes(chemin_mini_corpus):
+    res = CodeChunker.depuis_fichier(chemin_mini_corpus / "codes" / "CGI_990-I.json")
+    assert len(res.chunks) >= 2  # 990 I est multi-§
+    refs = {c.reference for c in res.chunks}
+    assert "CGI, art. 990 I, § I" in refs  # § préfixé pour lever l'ambiguïté avec le n° d'article
+    for c in res.chunks:
+        assert c.source == "CGI"
+        assert c.type == "paragraphe"
+        assert c.reference.startswith("CGI, art. 990 I, § ")
+        assert c.parent_texte_ref == "CGI, art. 990 I"
+        assert c.hierarchie.startswith("Code général des impôts")
+    # le § III de 990 I est « (Abrogé) » → exclu au grain paragraphe (CHUNK-3)
+    assert "CGI, art. 990 I, § III" not in refs
+    assert all(not c.texte.strip().startswith("(Abrog") for c in res.chunks)
+    parent = res.parents[res.chunks[0].parent_id]
+    assert parent.reference == "CGI, art. 990 I"
+    assert parent.source == "CGI"
+
+
+def test_cgi_article_long_alineas(chemin_mini_corpus):
+    # 787 B (Dutreil, ~16K car., pas de § romain) → découpe sur ses alinéas de 1er niveau a→i,
+    # avec un chunk « chapeau » pour la règle d'exonération en tête. Les 1°/2° internes (2e niveau)
+    # ne sont PAS un point de découpe (une seule couche).
+    res = CodeChunker.depuis_fichier(chemin_mini_corpus / "codes" / "CGI_787-B.json")
+    refs = {c.reference for c in res.chunks}
+    assert "CGI, art. 787 B" in refs            # chapeau = règle d'exonération
+    assert "CGI, art. 787 B, a" in refs
+    assert "CGI, art. 787 B, b" in refs
+    assert "CGI, art. 787 B, i" in refs
+    assert "CGI, art. 787 B, 1°" not in refs    # 1°/2° = 2e niveau → jamais un point de découpe
+    assert len(res.chunks) == 10                # chapeau + alinéas a..i
+    chapeau = next(c for c in res.chunks if c.reference == "CGI, art. 787 B")
+    assert chapeau.type == "article"
+    assert "exonérées" in chapeau.texte and "75 %" in chapeau.texte
+    for c in res.chunks:
+        assert c.source == "CGI"
+        assert c.parent_texte_ref == "CGI, art. 787 B"
+
+
+def test_cgi_court(chemin_mini_corpus):
+    res = CodeChunker.depuis_fichier(chemin_mini_corpus / "codes" / "CGI_964.json")
+    assert len(res.chunks) == 1
+    assert res.chunks[0].reference == "CGI, art. 964"
+
+
 def test_prefixe_indexation_documents(res_l533_12):
     c = res_l533_12.chunks[0]
     indexe = c.texte_a_indexer()

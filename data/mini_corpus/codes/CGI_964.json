@@ -1,0 +1,274 @@
+{
+  "source": "CGI",
+  "code_libelle": "Code général des impôts",
+  "article": {
+    "id": "LEGIARTI000036384999",
+    "idTexte": null,
+    "type": "AUTONOME",
+    "texte": "Il est institué un impôt annuel sur les actifs immobiliers désigné sous le nom d'impôt sur la fortune immobilière. Sont soumises à cet impôt, lorsque la valeur de leurs actifs mentionnés à l'article 965 est supérieure à 1 300 000 € : 1° Les personnes physiques ayant leur domicile fiscal en France, à raison de leurs actifs mentionnés au même article 965 situés en France ou hors de France. Toutefois, les personnes physiques mentionnées au premier alinéa du présent 1° qui n'ont pas été fiscalement domiciliées en France au cours des cinq années civiles précédant celle au cours de laquelle elles ont leur domicile fiscal en France ne sont imposables qu'à raison des actifs mentionnés au 2°. Cette disposition s'applique au titre de chaque année au cours de laquelle le redevable conserve son domicile fiscal en France, jusqu'au 31 décembre de la cinquième année qui suit celle au cours de laquelle le domicile fiscal a été établi en France ; 2° Les personnes physiques n'ayant pas leur domicile fiscal en France, à raison des biens et droits immobiliers mentionnés au 1° de l'article 965 situés en France et des parts ou actions de sociétés ou organismes mentionnés au 2° du même article 965 , à hauteur de la fraction de leur valeur représentative de ces mêmes biens et droits immobiliers. Sauf dans les cas prévus aux a et b du 4 de l'article 6, les couples mariés font l'objet d'une imposition commune. Les partenaires liés par un pacte civil de solidarité défini à l'article 515-1 du code civil et les personnes vivant en concubinage notoire font l'objet d'une imposition commune. Les conditions d'assujettissement sont appréciées au 1er janvier de chaque année.",
+    "texteHtml": "<p>Il est institué un impôt annuel sur les actifs immobiliers désigné sous le nom d'impôt sur la fortune immobilière. <br/><br/>Sont soumises à cet impôt, lorsque la valeur de leurs actifs mentionnés à l'article 965 est supérieure à 1 300 000 € : <br/><br/>1° Les personnes physiques ayant leur domicile fiscal en France, à raison de leurs actifs mentionnés au même article 965 situés en France ou hors de France. <br/><br/>Toutefois, les personnes physiques mentionnées au premier alinéa du présent 1° qui n'ont pas été fiscalement domiciliées en France au cours des cinq années civiles précédant celle au cours de laquelle elles ont leur domicile fiscal en France ne sont imposables qu'à raison des actifs mentionnés au 2°. <br/><br/>Cette disposition s'applique au titre de chaque année au cours de laquelle le redevable conserve son domicile fiscal en France, jusqu'au 31 décembre de la cinquième année qui suit celle au cours de laquelle le domicile fiscal a été établi en France ; <br/><br/>2° Les personnes physiques n'ayant pas leur domicile fiscal en France, à raison des biens et droits immobiliers mentionnés au 1° de l'article 965 situés en France et des parts ou actions de sociétés ou organismes mentionnés au 2° du même article <a href=\"/affichCodeArticle.do?cidTexte=LEGITEXT000006069577&idArticle=LEGIARTI000036385003&dateTexte=&categorieLien=cid\" title=\"Code général des impôts, CGI. - art. 965 (V)\">965</a>, à hauteur de la fraction de leur valeur représentative de ces mêmes biens et droits immobiliers. <br/><br/>Sauf dans les cas prévus aux a et b du 4 de l'article 6, les couples mariés font l'objet d'une imposition commune. <br/><br/>Les partenaires liés par un pacte civil de solidarité défini à l'article <a href=\"/affichCodeArticle.do?cidTexte=LEGITEXT000006070721&idArticle=LEGIARTI000006428462&dateTexte=&categorieLien=cid\" title=\"Code civil - art. 515-1 (V)\">515-1 </a>du code civil et les personnes vivant en concubinage notoire font l'objet d'une imposition commune. <br/><br/>Les conditions d'assujettissement sont appréciées au 1er janvier de chaque année.</p>",
+    "num": "964",
+    "origine": "LEGI",
+    "nature": "Article",
+    "versionArticle": "1.0",
+    "etat": "VIGUEUR",
+    "dateDebut": 1514764800000,
+    "dateFin": 32472144000000,
+    "dateDebutExtension": 32472144000000,
+    "dateFinExtension": 32472144000000,
+    "inap": null,
+    "ordre": 1073741823,
+    "context": {
+      "titresTM": [
+        {
+          "debut": "1952-02-14",
+          "fin": "2999-01-01",
+          "titre": "Livre premier : Assiette et liquidation de l'impôt",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TITRE_TM",
+          "cid": "LEGISCTA000006084232",
+          "id": "LEGISCTA000006084232",
+          "etat": "VIGUEUR"
+        },
+        {
+          "debut": "1952-02-14",
+          "fin": "2999-01-01",
+          "titre": "Première Partie : Impôts d'État",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000006114494",
+          "id": "LEGISCTA000006114494",
+          "etat": "VIGUEUR"
+        },
+        {
+          "debut": "1952-02-14",
+          "fin": "2018-01-01",
+          "titre": "Titre IV : Enregistrement, publicité foncière. Impôt de solidarité sur la fortune, timbre",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000006133850",
+          "id": "LEGISCTA000006133850",
+          "etat": "MODIFIE"
+        },
+        {
+          "debut": "2018-01-01",
+          "fin": "2999-01-01",
+          "titre": "Titre IV : Enregistrement, publicité foncière, timbre, impôt sur la fortune, immobilière",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000006133850",
+          "id": "LEGISCTA000036611615",
+          "etat": "VIGUEUR"
+        },
+        {
+          "debut": "2018-01-01",
+          "fin": "2999-01-01",
+          "titre": "Chapitre II bis : Impôt sur la fortune immobilière ",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000036384995",
+          "id": "LEGISCTA000036384995",
+          "etat": "VIGUEUR"
+        },
+        {
+          "debut": "2018-01-01",
+          "fin": "2999-01-01",
+          "titre": "Section I : Champ d'application ",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TM/TM/TM/TM/TM/TITRE_TM",
+          "cid": "LEGISCTA000036384997",
+          "id": "LEGISCTA000036384997",
+          "etat": "VIGUEUR"
+        }
+      ],
+      "nombreVersionParent": 1,
+      "longeurChemin": 47,
+      "titreTxt": [
+        {
+          "debut": "1952-02-14",
+          "fin": "2999-01-01",
+          "titre": "Code général des impôts",
+          "xPath": "/ARTICLE/CONTEXTE/TEXTE/TITRE_TXT",
+          "cid": "LEGITEXT000006069577",
+          "id": "LEGITEXT000006069577",
+          "etat": "VIGUEUR"
+        }
+      ]
+    },
+    "cid": "LEGIARTI000036384999",
+    "cidTexte": null,
+    "sectionParentCid": "LEGISCTA000036384997",
+    "sectionParentId": "LEGISCTA000036384997",
+    "sectionParentTitre": "Section I : Champ d'application ",
+    "fullSectionsTitre": "Livre premier : Assiette et liquidation de l'impôt &gt; Première Partie : Impôts d'État &gt; Titre IV : Enregistrement, publicité foncière, timbre, impôt sur la fortune, immobilière &gt; Chapitre II bis : Impôt sur la fortune immobilière  &gt; Section I : Champ d'application ",
+    "refInjection": "IG-20260122",
+    "idTechInjection": "LEGIARTI000036384999",
+    "idEli": null,
+    "idEliAlias": null,
+    "calipsos": [],
+    "textTitles": [
+      {
+        "id": "LEGITEXT000006069577",
+        "titre": "Code général des impôts, CGI.",
+        "titreLong": "Code général des impôts",
+        "etat": "VIGUEUR",
+        "dateDebut": -564278400000,
+        "dateFin": 32472144000000,
+        "cid": "LEGITEXT000006069577",
+        "datePubli": 32472144000000,
+        "datePubliComputed": null,
+        "dateTexte": 32472144000000,
+        "dateTexteComputed": null,
+        "nature": "CODE",
+        "nor": "",
+        "num": "",
+        "numParution": "",
+        "originePubli": "",
+        "appliGeo": null,
+        "codesNomenclatures": [],
+        "visas": null,
+        "nota": null,
+        "notice": null,
+        "travauxPreparatoires": null,
+        "signataires": null,
+        "dossiersLegislatifs": [],
+        "ancienId": null,
+        "appellations": null
+      }
+    ],
+    "nota": "",
+    "notaHtml": "",
+    "activitePro": [],
+    "numeroBrochure": [],
+    "numeroBo": null,
+    "conteneurs": [],
+    "lienModifications": [
+      {
+        "textCid": "JORFTEXT000036339197",
+        "textTitle": "LOI n°2017-1837 du 30 décembre 2017 - art. 31 (V)",
+        "linkType": "CREE",
+        "linkOrientation": "cible",
+        "articleNum": "31",
+        "articleId": "LEGIARTI000036377428",
+        "natureText": "LOI",
+        "datePubliTexte": "2017-12-31",
+        "dateSignaTexte": "2017-12-30",
+        "dateDebutCible": "2018-01-01"
+      }
+    ],
+    "lienCitations": [
+      {
+        "textCid": "LEGITEXT000006074096",
+        "textTitle": "Code de la construction et de l'habitation. - art. L822-8 (VD)",
+        "linkType": "CITATION",
+        "linkOrientation": "cible",
+        "articleNum": "L822-8",
+        "articleId": "LEGIARTI000038814930",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 1567296000000
+      },
+      {
+        "textCid": "LEGITEXT000006074096",
+        "textTitle": "Code de la construction et de l'habitation. - art. L863-3 (VD)",
+        "linkType": "CITATION",
+        "linkOrientation": "cible",
+        "articleNum": "L863-3",
+        "articleId": "LEGIARTI000038814737",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 1567296000000
+      },
+      {
+        "textCid": "LEGITEXT000006074096",
+        "textTitle": "Code de la construction et de l'habitation. - art. R822-3 (VD)",
+        "linkType": "CITATION",
+        "linkOrientation": "cible",
+        "articleNum": "R822-3",
+        "articleId": "LEGIARTI000041419142",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 1609459200000
+      },
+      {
+        "textCid": "LEGITEXT000006073189",
+        "textTitle": "Code de la sécurité sociale. - art. L831-2 (M)",
+        "linkType": "CITATION",
+        "linkOrientation": "cible",
+        "articleNum": "L831-2",
+        "articleId": "LEGIARTI000036432695",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 1514764800000
+      },
+      {
+        "textCid": "LEGITEXT000006069577",
+        "textTitle": "Code général des impôts, CGI. - art. 965 (V)",
+        "linkType": "CITATION",
+        "linkOrientation": "source",
+        "articleNum": "965",
+        "articleId": "LEGIARTI000036385003",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 1514764800000
+      },
+      {
+        "textCid": "LEGITEXT000006069577",
+        "textTitle": "Code général des impôts, CGI. - art. 974 (V)",
+        "linkType": "CITATION",
+        "linkOrientation": "cible",
+        "articleNum": "974",
+        "articleId": "LEGIARTI000037988599",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 1546214400000
+      },
+      {
+        "textCid": "LEGITEXT000006070721",
+        "textTitle": "Code civil - art. 515-1 (V)",
+        "linkType": "CITATION",
+        "linkOrientation": "source",
+        "articleNum": "515-1",
+        "articleId": "LEGIARTI000006428462",
+        "natureText": "CODE",
+        "parentCid": null,
+        "numTexte": "",
+        "datePubli": 32472144000000,
+        "dateDebut": 942710400000
+      }
+    ],
+    "lienConcordes": [],
+    "lienAutres": [],
+    "articleVersions": [
+      {
+        "id": "LEGIARTI000036384999",
+        "etat": "VIGUEUR",
+        "version": "1.0",
+        "dateDebut": 1514764800000,
+        "dateFin": 32472144000000,
+        "numero": null,
+        "ordre": null
+      }
+    ],
+    "computedNums": [
+      "964"
+    ],
+    "versionPrecedente": null,
+    "conditionDiffere": null,
+    "historique": null,
+    "surtitre": null,
+    "renvoi": null,
+    "infosComplementaires": null,
+    "infosComplementairesHtml": null,
+    "infosRestructurationBranche": null,
+    "infosRestructurationBrancheHtml": null,
+    "isMultipleVersions": false,
+    "comporteLiensSP": false
+  }
+}

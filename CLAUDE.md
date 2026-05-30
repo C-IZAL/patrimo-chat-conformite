@@ -1,9 +1,18 @@
 # patrimo-chat-conformite
 
-Assistant conversationnel **RAG** sur le corpus réglementaire des CGP français (AMF + CIF + DDA).
-Réponses sourcées article par article, indicateur de confiance, mode « je ne sais pas » assumé,
-vérificateur de citations programmatique, hallucination zéro tolérance. 4ᵉ produit PATRIMO, **premier
-RAG**. Cabinet pilote : Cabinet CGP (continuité C3).
+Assistant conversationnel **RAG** sur le corpus réglementaire des CGP français (AMF + CIF + DDA +
+**fiscalité CGI**, périmètre borné). Réponses sourcées article par article, indicateur de confiance,
+mode « je ne sais pas » assumé, vérificateur de citations programmatique, hallucination zéro
+tolérance. 4ᵉ produit PATRIMO, **premier RAG**. Cabinet pilote : Cabinet CGP (continuité C3).
+
+## Périmètre du corpus (4 sources)
+
+AMF (doctrine) · CIF + PSI (CMF) · DDA (directive + transposition Code des assurances) · **fiscalité
+patrimoniale (CGI)**. Le CGI a été ajouté au cadrage initial c) ; c'est une source **sensible**
+(risque de conseil juridique/fiscal) et **datée** (chaque loi de finances la modifie) — d'où des
+obligations gravées (FISC-1/2) et un périmètre **délibérément borné** : assurance-vie, transmission
+(Dutreil), IFI, plus-values, dons. **Hors-scope fiscal, à refuser et non à répondre** : revenus
+fonciers, IS, fiscalité internationale.
 
 ## Thèse d'architecture
 
@@ -52,9 +61,16 @@ conftest.py                        # ancrage rootdir pytest
 
 - **SEC-1** : secrets via `os.environ` exclusivement (jamais `st.secrets`).
 - **CHUNK-1** : chunking structurel (hiérarchie réglementaire), jamais par taille fixe.
-- **CHUNK-2** : un chunker custom par source (CMF/Code assurances · doctrine AMF · DDA).
+- **CHUNK-2** : un chunker custom par source (CMF / Code assurances / **CGI** · doctrine AMF · DDA).
+  Le CGI n'a pas de préfixe L/R/D (`990 I`, `150-0 B ter`, `199 terdecies-0 A`) → citation
+  `CGI, art. <num>` (paragraphe romain : `, § II` ; alinéa : `, 1°` / `, b`).
 - **CHUNK-3** : exclure les articles abrogés / hors-vigueur (citer un abrogé = faute conformité) ET
-  les considérants DDA (non contraignants → risque de citation comme règle).
+  les considérants DDA. Exclusion aussi **au grain paragraphe** : un § abrogé/périmé/transféré n'est
+  pas indexé même si l'article parent est en vigueur.
+- **CHUNK-4** : découpe en **une seule couche** : paragraphes romains (`I.- / II.-`) ; à défaut, pour
+  un article long, marqueurs structurels de 1er niveau (`1°/2°` ou `a)/b)`, en tête de clause,
+  séquence croissante) ; jamais de récursion dans les sous-points. Chapeau (texte avant le 1ᵉʳ
+  marqueur) = chunk de niveau article.
 - **META-1** : chaque chunk porte le schéma complet de métadonnées. `reference`, `parent_id` /
   `parent_texte_ref`, `source` sont critiques (carte source, vérif citations, redondance DDA).
 - **EMB-1** : même modèle d'embedding pour indexer ET requêter (changer = ré-index complet).
@@ -63,6 +79,13 @@ conftest.py                        # ancrage rootdir pytest
   `embed_query`). Préfixer la requête la déformerait.
 - **DDA-1** : redondance directive/transposition → Code des assurances **prioritaire** pour la
   citation ; la directive est source d'appoint taggée `source=DDA`.
+- **FISC-1** *(engagement C3)* : tout montant / taux / seuil / abattement fiscal affiché DOIT
+  provenir d'un article cité — le vérificateur de citations contrôle chaque valeur numérique contre
+  le texte du chunk cité. Une hallucination de chiffre fiscal = faute grave.
+- **FISC-2** *(engagement C2/C3/C5)* : réponses fiscales = disclaimer étendu (« ne constitue pas un
+  conseil juridique ni fiscal ») + indicateur de **fraîcheur** (« à jour au … / loi de finances … »,
+  lu dans `data/corpus_manifest.json`, pas du `date_vigueur` brut par article) + **refus** des
+  questions fiscales hors-scope (revenus fonciers, IS, fiscalité internationale).
 
 ## Variables d'environnement
 

@@ -24,6 +24,7 @@ from .base import Chunker, ResultatChunking, nettoyer
 _LIBELLE: dict[str, str] = {
     "CMF": "Code monétaire et financier",
     "Code assurances": "Code des assurances",
+    "CGI": "Code général des impôts",
 }
 
 # états Légifrance « morts » → jamais indexés (CHUNK-3 : citer un abrogé = faute de conformité)
@@ -37,11 +38,63 @@ _ETATS_EXCLUS = {
     "SUBSTITUE",
 }
 
-# marqueur de paragraphe romain en tête de § : « I. - », « II.- », « III bis.- », « IV.- »
+# marqueur de paragraphe romain en tête de § : « I. - », « II.- », « III bis.- », « IV.- ».
+# Le « .- » est très distinctif → pas de faux positif avec un renvoi (« au II »).
 _MARQUEUR = re.compile(
     r"(?:(?<=\s)|^)([IVXLC]+)(\s+(?:bis|ter|quater))?\s*\.\s*[-–]\s*"
 )
+# marqueurs structurels de 1er niveau, en TÊTE DE CLAUSE (début, ou après . ; :) et suivis de
+# contenu — sinon on attrape les renvois inline (« au 2° », « mentionnées aux a et c »).
+_DEGRE = re.compile(r"(?:(?<=[.;:]\s)|^)(\d+)°(?:\s+(?:bis|ter|quater))?\s+(?=[A-ZÉÈÀ0-9«\"])")
+_LETTRE = re.compile(r"(?:(?<=[.;:]\s)|^)([a-z])[.)]\s+(?=[A-ZÉÈÀ0-9«\"])")
+# au-delà de ce seuil, un article sans § romain est redécoupé sur ses marqueurs structurels de
+# 1er niveau (garde-fou « découper à l'alinéa » du journal C4) ; en deçà il reste d'un seul tenant.
+_SEUIL_LONG = 2500
+
+# § / alinéa vidé de sa substance (abrogé, périmé, transféré…) → jamais indexé ni cité (CHUNK-3)
+_STUB = re.compile(
+    r"^\(\s*(?:abrog|périm|perim|disjoint|transfér|transfer|supprim|sans objet)", re.I
+)
 _URL = "https://www.legifrance.gouv.fr/codes/article_lc/{}"
+
+# label romain (pour le rendu de référence : « § II » côté CGI)
+_EST_ROMAIN = re.compile(r"[IVXLC]+(?: (?:bis|ter|quater))?$")
+
+
+def _est_stub(texte: str) -> bool:
+    t = texte.strip()
+    return not t or bool(_STUB.match(t))
+
+
+def _sequence(marqueurs: list[tuple[int, int, int, str]], premier: int) -> list[tuple[int, int, str]]:
+    """Conserve le plus long préfixe croissant contigu (1,2,3… ou a,b,c…) depuis `premier`.
+
+    `marqueurs` = (start, end, valeur, label) en ordre du document. On accepte un marqueur quand sa
+    valeur est la suivante attendue ; les autres (renvois, sous-énumérations qui réamorcent) sont
+    ignorés. Élimine les faux niveaux : une 2ᵉ série « 1°,2° » ne prolonge pas la première.
+    """
+    seq: list[tuple[int, int, str]] = []
+    attendu = premier
+    for start, end, valeur, label in marqueurs:
+        if valeur == attendu:
+            seq.append((start, end, label))
+            attendu += 1
+    return seq
+
+
+def _famille_alineas(texte: str) -> list[tuple[int, int, str]]:
+    """Meilleure famille de marqueurs structurels de 1er niveau (degrés ou lettres), ou []."""
+    degres = [
+        (m.start(), m.end(), int(m.group(1)), f"{m.group(1)}°")
+        for m in _DEGRE.finditer(texte)
+    ]
+    lettres = [
+        (m.start(), m.end(), ord(m.group(1)), m.group(1)) for m in _LETTRE.finditer(texte)
+    ]
+    meilleure = max(
+        (_sequence(degres, 1), _sequence(lettres, ord("a"))), key=len, default=[]
+    )
+    return meilleure if len(meilleure) >= 2 else []
 
 
 def _formater_num(num: str) -> str:
@@ -54,6 +107,42 @@ def _date_iso(ms) -> str:
     if not ms:
         return ""
     return datetime.fromtimestamp(int(ms) / 1000, tz=timezone.utc).date().isoformat()
+
+
+def _subdiviser(texte: str) -> list[tuple[str | None, str]]:
+    """Découpe un article en (label, corps) sur UNE seule couche de subdivision.
+
+    Priorité aux paragraphes romains (« I.- », codes CMF/assurances + CGI type 990 I). À défaut, et
+    seulement pour un article long, on découpe sur ses marqueurs structurels de 1er niveau (1°/2° ou
+    a/b/c). `label=None` = chapeau (texte en tête, avant le 1er marqueur). [] = article d'un seul
+    tenant. Règle principielle, non spécifique au CGI.
+    """
+    rom = list(_MARQUEUR.finditer(texte))
+    if len(rom) >= 2:
+        marqs = [
+            (m.start(), m.end(), re.sub(r"\s+", " ", (m.group(1) + (m.group(2) or ""))).strip())
+            for m in rom
+        ]
+    elif len(texte) > _SEUIL_LONG:
+        marqs = _famille_alineas(texte)
+        if not marqs:
+            return []
+    else:
+        return []
+    return _segments(texte, marqs)
+
+
+def _segments(texte: str, marqs: list[tuple[int, int, str]]) -> list[tuple[str | None, str]]:
+    segments: list[tuple[str | None, str]] = []
+    chapeau = texte[: marqs[0][0]].strip()
+    if chapeau and not _est_stub(chapeau):
+        segments.append((None, chapeau))
+    for i, (_start, end, label) in enumerate(marqs):
+        fin = marqs[i + 1][0] if i + 1 < len(marqs) else len(texte)
+        corps = texte[end:fin].strip()
+        if corps and not _est_stub(corps):  # saute les alinéas abrogés/périmés (CHUNK-3)
+            segments.append((label, corps))
+    return segments
 
 
 class CodeChunker(Chunker):
@@ -77,13 +166,13 @@ class CodeChunker(Chunker):
             return ResultatChunking(chunks=(), parents={})
 
         texte_article = nettoyer(art.get("texte", ""))
-        if not texte_article:
+        if _est_stub(texte_article):
             return ResultatChunking(chunks=(), parents={})
 
         art_id = art["id"]
         url = _URL.format(art_id)
         num_fmt = _formater_num(art.get("num", ""))
-        ref_article = f"{num_fmt} {self.source}"
+        ref_article = self._ref(num_fmt)
         hierarchie = self._hierarchie(art)
         date_vigueur = _date_iso(art.get("dateDebut"))
 
@@ -110,36 +199,40 @@ class CodeChunker(Chunker):
                 date_vigueur=date_vigueur,
             )
 
-        paragraphes = self._paragraphes(texte_article)
-        if paragraphes:
+        segments = _subdiviser(texte_article)
+        if segments:
             chunks = tuple(
-                _chunk(
+                _chunk(art_id, corps, ref_article, "article")
+                if label is None  # chapeau (texte en tête avant le 1er marqueur)
+                else _chunk(
                     f"{art_id}__{label.replace(' ', '-')}",
                     corps,
-                    f"{num_fmt}, {label} {self.source}",
+                    self._ref(num_fmt, label),
                     "paragraphe",
                 )
-                for label, corps in paragraphes
+                for label, corps in segments
             )
         else:
             chunks = (_chunk(art_id, texte_article, ref_article, "article"),)
         return ResultatChunking(chunks=chunks, parents={art_id: parent})
 
+    def _ref(self, num_fmt: str, label: str | None = None) -> str:
+        """Référence citable, au format propre à chaque code.
+
+        - CGI (numérotation sans préfixe L/R/D) : « CGI, art. 990 I » ; paragraphe romain
+          « CGI, art. 990 I, § II » (le « § » lève l'ambiguïté avec le suffixe romain du numéro
+          d'article) ; alinéa structurel « CGI, art. 787 B, a » / « CGI, art. 990 I, 1° ».
+        - Codes préfixés (CMF, Code des assurances) : « L. 533-12 CMF » / « L. 533-12, II CMF ».
+        """
+        if self.source == "CGI":
+            base = f"CGI, art. {num_fmt}"
+            if not label:
+                return base
+            sep = ", § " if _EST_ROMAIN.fullmatch(label) else ", "
+            return f"{base}{sep}{label}"
+        return f"{num_fmt}, {label} {self.source}" if label else f"{num_fmt} {self.source}"
+
     def _hierarchie(self, art) -> str:
         chemin = html.unescape(art.get("fullSectionsTitre") or "").strip()
         return f"{self._libelle} > {chemin}" if chemin else self._libelle
 
-    @staticmethod
-    def _paragraphes(texte: str) -> list[tuple[str, str]]:
-        """Découpe en (label, corps) sur les marqueurs romains ; [] si < 2 marqueurs (article entier)."""
-        marqueurs = list(_MARQUEUR.finditer(texte))
-        if len(marqueurs) < 2:
-            return []
-        paras: list[tuple[str, str]] = []
-        for i, m in enumerate(marqueurs):
-            label = re.sub(r"\s+", " ", (m.group(1) + (m.group(2) or ""))).strip()
-            fin = marqueurs[i + 1].start() if i + 1 < len(marqueurs) else len(texte)
-            corps = texte[m.end() : fin].strip()
-            if corps:
-                paras.append((label, corps))
-        return paras
