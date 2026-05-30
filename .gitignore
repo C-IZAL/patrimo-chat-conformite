@@ -12,8 +12,8 @@ __pycache__/
 # Vector store (artefact runtime, régénéré par l'indexer)
 chroma/
 
-# Log du smoke d'indexation (artefact runtime)
-smoke.log
+# Logs d'exécution (smoke, fetch loader…) — artefacts runtime
+*.log
 
 # Dumps corpus grande échelle (le mini_corpus reste committé comme fixtures)
 data/raw/

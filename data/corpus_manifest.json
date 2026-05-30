@@ -1,0 +1,33 @@
+{
+  "description": "Fraîcheur du corpus par source. Lu par l'indicateur de fraîcheur des réponses (FISC-2, UI commit 5) et par le runbook de maintenance. À mettre à jour à chaque (ré-)ingestion. Pour la fiscalité, l'affichage 'à jour au …' se fonde sur ce manifeste, PAS sur le date_vigueur par article (qui n'est qu'une date de début de version et paraîtrait trompeusement périmé).",
+  "sources": {
+    "Doctrine AMF": {
+      "libelle": "Doctrine AMF",
+      "a_jour_au": "2026-05-30",
+      "perimetre": "DOC-2006-23 (régime CIF) — mini-corpus"
+    },
+    "DDA": {
+      "libelle": "Directive (UE) 2016/97",
+      "a_jour_au": "2026-05-30",
+      "perimetre": "articles (considérants exclus)"
+    },
+    "CMF": {
+      "libelle": "Code monétaire et financier",
+      "a_jour_au": "2026-05-30",
+      "perimetre": "CIF (L./R./D. 541), bonne conduite PSI (L.533-11→22-4, D.533-x), gouvernance produit (L.533-24/-24-1/-24-1-1), L.321-1/2"
+    },
+    "Code assurances": {
+      "libelle": "Code des assurances",
+      "a_jour_au": "2026-05-30",
+      "perimetre": "distribution (L.521-1→522-7, R.521/522-x, L.511-1, L.516-1/2)"
+    },
+    "CGI": {
+      "libelle": "Code général des impôts",
+      "a_jour_au": "2026-05-30",
+      "loi_de_finances": "2026",
+      "perimetre": "25 articles : assurance-vie (990 I, 757 B, 125-0 A…), transmission/Dutreil (787 B, 787 C, 793…), IFI (964, 965, 975, 977, 978…), plus-values (150-0 A/B/B ter/D, 200 A…), dons (790 G), réductions (199 terdecies-0 A)",
+      "hors_scope": ["revenus fonciers", "IS", "fiscalité internationale"]
+    }
+  },
+  "maintenance": "Le bloc CGI doit être ré-ingéré après chaque loi de finances : supprimer data/raw/toc_*.json + data/raw/articles/, relancer `python -m conformite_engine.ingestion.loader --fetch`, ré-indexer, puis mettre à jour a_jour_au + loi_de_finances ci-dessus. Runbook complet à formaliser en fin de C4."
+}

@@ -38,19 +38,21 @@ conformite_engine/                 # moteur — zéro terme cabinet
   config.py                        # env vars (Anthropic, Voyage, OpenAI fallback, PISTE) + CleApiManquante
   models.py                        # @dataclass(frozen=True) Chunk + Literal Source/TypeChunk + to_chroma_metadata
   ingestion/
-    sources.py                     # fetch fin PISTE (OAuth) + EUR-Lex (CELEX) — seed mini-corpus
+    sources.py                     # PISTE (OAuth + getArticle + /search daté + consult/legiPart) + EUR-Lex
     chunkers/
       base.py                      # ABC Chunker + fabrique de métadonnées + parent map + garde-fous bornes
-      code_chunker.py              # CMF + Code des assurances (XML PISTE → § I/II/III + parent)
+      code_chunker.py              # CMF / Code assurances / CGI (getArticle → romains §, à défaut alinéas 1°/a + parent)
       amf_chunker.py               # doctrine AMF (détection format : QR / position / instruction)
       dda_chunker.py               # directive UE 2016/97 (article + § ; considérants exclus)
     embedder.py                    # embed_documents / embed_query ; Voyage (défaut) + OpenAI (fallback)
     indexer.py                     # chunks → embed_documents → Chroma persisté + parents.json
+    loader.py                      # ingestion bornée grandeur nature (périmètre codes) : TOC + /search → cache → chunk
     smoke_index.py                 # CLI : chunk+embed+index mini-corpus, retrieval brut sur 5 questions
   __init__.py                      # façade pure
 data/
+  corpus_manifest.json             # fraîcheur par source (à jour au / loi de finances) — FISC-2 + maintenance
   mini_corpus/{codes,amf,dda}/     # fixtures committées (échantillon) — base des tests offline
-  raw/                             # dumps grande échelle (gitignored)
+  raw/                             # dumps grande échelle + cache loader (TOC, articles) (gitignored)
 chroma/                            # vector store persisté (gitignored)
 tenants/                           # cabinet-cgp.yaml = commit 6
 tests/                             # pytest, 100 % offline
@@ -116,6 +118,10 @@ pytest -q
 python -m conformite_engine.ingestion.smoke_index
 # Palier gratuit Voyage (sans carte) : throttler pour rester sous 3 RPM / 10K TPM
 VOYAGE_MAX_TOKENS_REQUETE=3000 VOYAGE_MIN_INTERVALLE_S=21 python -m conformite_engine.ingestion.smoke_index
+
+# Loader codes grandeur nature (périmètre borné ~111 art / cap 130 ; nécessite PISTE)
+python -m conformite_engine.ingestion.loader            # dry-run : énumération + décompte par bloc
+python -m conformite_engine.ingestion.loader --fetch    # récupère + cache (data/raw/) + chunke (pas d'embedding)
 ```
 
 ## Roadmap commits

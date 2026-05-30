@@ -30,6 +30,7 @@ _LEGI_APP = "/dila/legifrance/lf-engine-app"
 # textId Légifrance des codes du périmètre
 TEXT_ID_CMF = "LEGITEXT000006072026"              # Code monétaire et financier
 TEXT_ID_CODE_ASSURANCES = "LEGITEXT000006073984"  # Code des assurances
+TEXT_ID_CGI = "LEGITEXT000006069577"              # Code général des impôts
 
 CELEX_DDA = "32016L0097"
 
@@ -81,14 +82,21 @@ class ClientPiste:
         """Article par identifiant LEGIARTI (POST /consult/getArticle)."""
         return self._post("/consult/getArticle", {"id": legiarti_id})
 
-    def rechercher_article_id(self, code_nom: str, num: str) -> str | None:
-        """Résout un numéro d'article dans un code → identifiant LEGIARTI (POST /search).
+    def rechercher_article_id(
+        self, code_nom: str, num: str, date_ms: int | None = None
+    ) -> str | None:
+        """Résout num → LEGIARTI de la version EN VIGUEUR à `date_ms` (défaut : maintenant).
 
-        `code_nom` = libellé exact du code (facette NOM_CODE), p. ex. « Code monétaire et financier ».
-        `num` = numéro sans espaces ni point, p. ex. « L533-12 ». Renvoie le 1er article en vigueur,
-        ou None. La table des matières (`consult/code`) étant indisponible côté sandbox, c'est la
-        voie de résolution num → LEGIARTI retenue pour seeder le mini-corpus.
+        `code_nom` = libellé exact du code (facette NOM_CODE), p. ex. « Code général des impôts ».
+        `num` = numéro Légifrance, p. ex. « L533-12 », « 990 I », « 150-0 B ter ».
+
+        Le filtre **DATE_VERSION est indispensable** : sans lui, /search renvoie un mélange de
+        versions historiques dans un ordre non garanti — fatal pour un article renuméroté (ex. CGI
+        964, réattribué à l'IFI en 2018 ; sans date on récupère la version « timbre » de 1951). On
+        privilégie l'extrait VIGUEUR. Renvoie None si rien ne matche.
         """
+        if date_ms is None:
+            date_ms = int(time.time() * 1000)
         payload = {
             "recherche": {
                 "champs": [
@@ -100,9 +108,12 @@ class ClientPiste:
                         "operateur": "ET",
                     }
                 ],
-                "filtres": [{"facette": "NOM_CODE", "valeurs": [code_nom]}],
+                "filtres": [
+                    {"facette": "NOM_CODE", "valeurs": [code_nom]},
+                    {"facette": "DATE_VERSION", "singleDate": date_ms},
+                ],
                 "pageNumber": 1,
-                "pageSize": 5,
+                "pageSize": 10,
                 "operateur": "ET",
                 "sort": "PERTINENCE",
                 "typePagination": "ARTICLE",
@@ -110,19 +121,38 @@ class ClientPiste:
             "fond": "CODE_DATE",
         }
         res = self._post("/search", payload)
-        for resultat in res.get("results", []):
-            for section in resultat.get("sections", []):
-                for extrait in section.get("extracts", []):
-                    if extrait.get("id"):
-                        return extrait["id"]
-        return None
+        extraits = [
+            e
+            for resultat in res.get("results", [])
+            for section in resultat.get("sections", [])
+            for e in section.get("extracts", [])
+            if e.get("id")
+        ]
+        if not extraits:
+            return None
+        vigueur = [e for e in extraits if e.get("legalStatus") == "VIGUEUR"]
+        return (vigueur or extraits)[0]["id"]
 
     def consult_code(self, text_id: str, date_ms: int | None = None) -> dict:
-        """Table des matières d'un code (POST /consult/code) — résout numéro d'article → LEGIARTI."""
+        """Table des matières d'un code (POST /consult/code) — résout numéro d'article → LEGIARTI.
+
+        NB : renvoie 500 sur un code entier (prod comme sandbox) ; préférer `consult_legipart`.
+        """
         charge: dict = {"textId": text_id}
         if date_ms is not None:
             charge["date"] = date_ms
         return self._post("/consult/code", charge)
+
+    def consult_legipart(self, text_id: str, date_ms: int | None = None) -> dict:
+        """Arborescence en vigueur d'un code (POST /consult/legiPart) à `date_ms` (défaut maintenant).
+
+        Renvoie le code complet : sections imbriquées + `articles` portant `num`, `etat` et `id`. C'est
+        la voie fiable d'énumération (le `consult/code` global échoue en 500). Une réponse peut être
+        volumineuse (CMF ≈ 20 Mo) → mise en cache par l'appelant.
+        """
+        if date_ms is None:
+            date_ms = int(time.time() * 1000)
+        return self._post("/consult/legiPart", {"textId": text_id, "date": date_ms})
 
     def fermer(self) -> None:
         self._http.close()
