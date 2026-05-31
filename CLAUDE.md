@@ -50,6 +50,9 @@ conformite_engine/                 # moteur — zéro terme cabinet
     loader.py                      # ingestion bornée grandeur nature (périmètre codes) : TOC + /search → cache → chunk
     smoke_index.py                 # CLI : chunk+embed+index mini-corpus, retrieval brut sur 5 questions
   retrieval.py                     # Retriever : embed_query → Chroma → rerank → top-k + confiance + gate (commit 2)
+  verificateur.py                  # couche 3 : citations ⊆ contexte + chiffres ⊆ articles cités (FISC-1, déterministe)
+  mentions.py                      # FISC-2 : disclaimer conditionnel + fraîcheur (lus/composés par le code, pas le LLM)
+  generator.py                     # couche 2 + orchestration : gate → prompt ancré → LLM → vérif → retry borné → refus (commit 3)
   __init__.py                      # façade pure
 data/
   corpus_manifest.json             # fraîcheur par source (à jour au / loi de finances) — FISC-2 + maintenance
@@ -83,13 +86,26 @@ conftest.py                        # ancrage rootdir pytest
   `embed_query`). Préfixer la requête la déformerait.
 - **DDA-1** : redondance directive/transposition → Code des assurances **prioritaire** pour la
   citation ; la directive est source d'appoint taggée `source=DDA`.
-- **FISC-1** *(engagement C3)* : tout montant / taux / seuil / abattement fiscal affiché DOIT
-  provenir d'un article cité — le vérificateur de citations contrôle chaque valeur numérique contre
-  le texte du chunk cité. Une hallucination de chiffre fiscal = faute grave.
-- **FISC-2** *(engagement C2/C3/C5)* : réponses fiscales = disclaimer étendu (« ne constitue pas un
-  conseil juridique ni fiscal ») + indicateur de **fraîcheur** (« à jour au … / loi de finances … »,
-  lu dans `data/corpus_manifest.json`, pas du `date_vigueur` brut par article) + **refus** des
-  questions fiscales hors-scope (revenus fonciers, IS, fiscalité internationale).
+- **FISC-1** *(commit 3, `verificateur.py`)* : tout chiffre affiché (montant / taux / seuil / durée)
+  DOIT provenir d'un article cité — le vérificateur contrôle chaque valeur contre le texte des
+  articles cités. Mécanisme : masquer d'abord les **identifiants** (n° d'article, CELEX, §, réf. de
+  doc → couche 3a), puis comparer les valeurs **normalisées** (espaces/insécables et milliers retirés,
+  virgule décimale ramenée au point). Périmètre : **tous** les chiffres porteurs d'unité, toute source
+  (pas seulement le fiscal) ; **durées vérifiées**, dates calendaires nues hors périmètre au MVP. Une
+  hallucination de chiffre = faute grave. *Limite : vérification de présence de **magnitude**, pas
+  d'**identité sémantique** — angle mort à évaluer au C4.*
+- **FISC-2** *(commit 3 `mentions.py` ; indicateur UI = C5)* : réponses fiscales = disclaimer étendu
+  (« ne constitue pas un conseil juridique ni fiscal ») + indicateur de **fraîcheur** (« à jour au … /
+  loi de finances … », lu dans `data/corpus_manifest.json`, pas du `date_vigueur` brut). Déclencheur =
+  source CGI parmi les sources **réellement citées** dans la réponse finale (étendu = sur-ensemble du
+  standard). Mentions composées par le code, **jamais rédigées par le LLM**. **Refus** des questions
+  fiscales hors-scope (revenus fonciers, IS, international) porté par le gate de confiance (RET-1).
+- **GEN-1** *(commit 3, `generator.py`)* : génération ancrée — le LLM répond UNIQUEMENT depuis le
+  contexte fourni et cite chaque affirmation en ligne **entre crochets** `[référence exacte]` (parsing
+  fiable par le vérificateur). Sur anomalie de vérification : **un seul** retry borné (jamais de
+  boucle) dont le prompt **nomme** l'anomalie précise ; si elle persiste → refus terminal
+  `refus_invérifiable`, message DISTINCT du `refus_hors_corpus` du gate (« pertinent mais insourçable »
+  vs « rien de pertinent »). `ReponseConforme.anomalies` + `retry_effectue` loggés pour les métriques C4.
 - **RET-1** *(commit 2)* : confiance = score reranker top-1 + **sources concordantes** = nombre de
   **parents (articles) DISTINCTS** au-dessus du seuil dans le top-k (corroboration par provisions
   indépendantes, *pas* la redondance de chunks d'un même article). Gate « je ne sais pas » si
@@ -135,6 +151,10 @@ python -m conformite_engine.ingestion.loader --index    # embedde + indexe Chrom
 
 # Smoke retrieval (commit 2) : embed + rerank + gate sur le store, scope + hors-scope (nécessite VOYAGE)
 python -m conformite_engine.retrieval
+
+# Smoke génération (commit 3) : réponse ancrée + vérif citations + disclaimer/fraîcheur + refus
+# (nécessite VOYAGE + ANTHROPIC_API_KEY ; tourne sur le store chroma/ existant)
+python -m conformite_engine.generator
 ```
 
 ## Roadmap commits
@@ -143,8 +163,10 @@ python -m conformite_engine.retrieval
    Chroma + parent store, décision embedding tranchée, loader codes borné (111 art / 284 chunks).
 2. **Retrieval déterministe + reranking + scoring de confiance** ✅ Retriever (embed_query → Chroma →
    Voyage rerank-2 → top-k + confiance + gate « je ne sais pas »). Seuils provisoires (calibrés C4).
-3. Couche LLM générative ancrée + vérificateur de citations programmatique + garde-fous gravés
-   (FISC-1 : chiffres fiscaux cités-sourcés ; FISC-2 : disclaimer + fraîcheur + refus hors-scope).
+3. **Couche LLM générative ancrée + vérificateur de citations + garde-fous gravés** ✅ génération
+   contrainte (citations entre crochets), vérificateur déterministe (citations ⊆ contexte, chiffres ⊆
+   articles cités — FISC-1), retry borné nommant l'anomalie puis refus `refus_invérifiable` distinct,
+   mentions FISC-2 (disclaimer conditionnel + fraîcheur) composées par le code.
 4. Évaluation RAG (ragas) — golden dataset 30-50 questions, gates retrieval > 0.8 / faithfulness > 0.9.
 5. UI Streamlit chatbot (design system V4 conversationnel).
 6. Cabinet pilote (`tenants/cabinet-cgp.yaml`) + déploiement Streamlit Cloud.
