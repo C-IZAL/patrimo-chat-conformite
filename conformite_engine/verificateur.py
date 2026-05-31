@@ -5,7 +5,8 @@ fourni. Aucun appel réseau, aucun LLM : 100 % programmatique. Deux familles d'a
 
   - **citation_fantome** (couche 3a) : une référence citée par la réponse (entre crochets, règle
     GEN-1) qui ne correspond à AUCUN article du contexte → le LLM cite quelque chose qu'on ne lui a
-    pas donné.
+    pas donné. Un crochet qui ne parse PAS comme une référence (placeholder « [Nom de l'entité] »,
+    gabarit de document) n'est pas une citation : il est ignoré, pas signalé comme fantôme.
   - **chiffre_non_source** (couche 3b, FISC-1) : un montant / taux / durée affiché dans la réponse,
     absent du texte des articles effectivement cités → chiffre potentiellement halluciné.
 
@@ -145,7 +146,11 @@ class VerificateurCitations:
         sources_citees: set[str] = set()
         for brut in _CROCHET.findall(texte_reponse):
             cle = cle_reference(brut)
-            if cle is None or cle not in cles_contexte:
+            if cle is None:
+                # crochet qui ne parse PAS comme une référence (placeholder « [Nom de l'entité] »,
+                # gabarit, emphase) → ce n'est pas une citation, on l'ignore (pas un fantôme).
+                continue
+            if cle not in cles_contexte:
                 anomalies.append(
                     Anomalie(
                         type="citation_fantome",

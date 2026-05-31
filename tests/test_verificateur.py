@@ -55,6 +55,15 @@ def test_citation_fantome():
     assert any("999-99" in a.fragment for a in rap.anomalies)
 
 
+def test_crochet_non_citation_ignore():
+    # un crochet qui ne parse PAS comme une référence (placeholder/gabarit) n'est pas un fantôme
+    hits = [_hit("L. 533-12 CMF", "CMF", "Le conseiller agit de manière honnête et loyale.")]
+    texte = "Le document doit porter la mention [Nom de l'entité] et l'avertissement [L. 533-12 CMF]."
+    rap = _verif().verifier(texte, hits)
+    assert rap.anomalies == ()  # le placeholder est ignoré, la vraie citation reste valide
+    assert rap.sources_citees == frozenset({"CMF"})
+
+
 def test_chiffre_non_source():
     hits = [_hit("CGI, art. 990 I", "CGI", "Les sommes dues sont soumises à un prélèvement.")]
     texte = "L'abattement est de 152 500 € [CGI, art. 990 I]."  # 152 500 absent du texte cité
