@@ -65,6 +65,26 @@ def get_openai_key() -> str:
     return _exiger_env("OPENAI_API_KEY")
 
 
+# --- Retrieval / reranking (commit 2) ---
+def get_rerank_model() -> str:
+    return os.environ.get("VOYAGE_RERANK_MODEL", "rerank-2")
+
+
+def get_seuil_refus() -> float:
+    """Score reranker top-1 minimal pour répondre ; en deçà → « je ne sais pas ».
+
+    PLACEHOLDER provisoire (assumé temporaire) — la vraie valeur est calibrée au commit 4 sur le
+    golden dataset (viser 100 % de refus hors-corpus sans refus à tort). Valeur 0.50 fixée d'après le
+    smoke C2 (Voyage rerank-2) : in-scope observé ≥ 0.63, hors-scope ≤ 0.46 → seuil entre les deux.
+    """
+    return float(os.environ.get("RETRIEVAL_SEUIL_REFUS", "0.50"))
+
+
+def get_seuil_eleve() -> float:
+    """Score reranker top-1 au-delà duquel la confiance peut être « élevée ». PLACEHOLDER (cf. C4)."""
+    return float(os.environ.get("RETRIEVAL_SEUIL_ELEVE", "0.70"))
+
+
 # --- PISTE / API Légifrance (OAuth) ---
 def get_piste_client_id() -> str:
     return _exiger_env("PISTE_CLIENT_ID")

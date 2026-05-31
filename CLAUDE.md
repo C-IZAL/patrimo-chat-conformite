@@ -45,9 +45,11 @@ conformite_engine/                 # moteur — zéro terme cabinet
       amf_chunker.py               # doctrine AMF (détection format : QR / position / instruction)
       dda_chunker.py               # directive UE 2016/97 (article + § ; considérants exclus)
     embedder.py                    # embed_documents / embed_query ; Voyage (défaut) + OpenAI (fallback)
+    reranker.py                    # rerank des candidats (Voyage rerank-2) — socle du gate de confiance
     indexer.py                     # chunks → embed_documents → Chroma persisté + parents.json
     loader.py                      # ingestion bornée grandeur nature (périmètre codes) : TOC + /search → cache → chunk
     smoke_index.py                 # CLI : chunk+embed+index mini-corpus, retrieval brut sur 5 questions
+  retrieval.py                     # Retriever : embed_query → Chroma → rerank → top-k + confiance + gate (commit 2)
   __init__.py                      # façade pure
 data/
   corpus_manifest.json             # fraîcheur par source (à jour au / loi de finances) — FISC-2 + maintenance
@@ -88,6 +90,10 @@ conftest.py                        # ancrage rootdir pytest
   conseil juridique ni fiscal ») + indicateur de **fraîcheur** (« à jour au … / loi de finances … »,
   lu dans `data/corpus_manifest.json`, pas du `date_vigueur` brut par article) + **refus** des
   questions fiscales hors-scope (revenus fonciers, IS, fiscalité internationale).
+- **RET-1** *(commit 2)* : confiance = score reranker top-1 + **sources concordantes** = nombre de
+  **parents (articles) DISTINCTS** au-dessus du seuil dans le top-k (corroboration par provisions
+  indépendantes, *pas* la redondance de chunks d'un même article). Gate « je ne sais pas » si
+  top-1 < seuil. Seuils provisoires (refus 0.50 / élevé 0.70), **calibrés au commit 4**.
 
 ## Variables d'environnement
 
@@ -98,6 +104,9 @@ conftest.py                        # ancrage rootdir pytest
 - `VOYAGE_MAX_TOKENS_REQUETE` (défaut 120000) · `VOYAGE_MIN_INTERVALLE_S` (défaut 0) : cadençage Voyage
   (sous-lots bornés en tokens + intervalle entre requêtes). Défauts permissifs en prod ; à resserrer
   pour le palier gratuit sans carte (3 RPM / 10K TPM), ex. `=3000` / `=21` pour le smoke.
+- `VOYAGE_RERANK_MODEL` (défaut `rerank-2`) : reranker du retrieval (commit 2).
+- `RETRIEVAL_SEUIL_REFUS` (défaut 0.50) · `RETRIEVAL_SEUIL_ELEVE` (défaut 0.70) : gate de confiance —
+  **placeholders provisoires**, calibrés au commit 4 sur le golden dataset.
 - `PISTE_CLIENT_ID` / `PISTE_CLIENT_SECRET` / `PISTE_BASE_URL` / `PISTE_OAUTH_URL` (API Légifrance).
   **Auth ≠ autorisation** : l'app doit être abonnée à l'API Légifrance sur piste.gouv.fr (validation
   DILA), sinon 403 passerelle malgré un token OAuth valide.
@@ -122,14 +131,20 @@ VOYAGE_MAX_TOKENS_REQUETE=3000 VOYAGE_MIN_INTERVALLE_S=21 python -m conformite_e
 # Loader codes grandeur nature (périmètre borné ~111 art / cap 130 ; nécessite PISTE)
 python -m conformite_engine.ingestion.loader            # dry-run : énumération + décompte par bloc
 python -m conformite_engine.ingestion.loader --fetch    # récupère + cache (data/raw/) + chunke (pas d'embedding)
+python -m conformite_engine.ingestion.loader --index    # embedde + indexe Chroma + retrieval de contrôle
+
+# Smoke retrieval (commit 2) : embed + rerank + gate sur le store, scope + hors-scope (nécessite VOYAGE)
+python -m conformite_engine.retrieval
 ```
 
 ## Roadmap commits
 
-1. **Ingestion + indexation (mini-corpus)** ← EN COURS. 3 chunkers custom validés, embedder Voyage,
-   indexation Chroma, retrieval brut testé. Décision embedding tranchée.
-2. Pipeline retrieval déterministe + reranking + scoring de confiance.
-3. Couche LLM générative ancrée + vérificateur de citations programmatique + garde-fous gravés.
+1. **Ingestion + indexation** ✅ 3 chunkers (CMF/Code assurances/CGI · AMF · DDA), embedder Voyage,
+   Chroma + parent store, décision embedding tranchée, loader codes borné (111 art / 284 chunks).
+2. **Retrieval déterministe + reranking + scoring de confiance** ✅ Retriever (embed_query → Chroma →
+   Voyage rerank-2 → top-k + confiance + gate « je ne sais pas »). Seuils provisoires (calibrés C4).
+3. Couche LLM générative ancrée + vérificateur de citations programmatique + garde-fous gravés
+   (FISC-1 : chiffres fiscaux cités-sourcés ; FISC-2 : disclaimer + fraîcheur + refus hors-scope).
 4. Évaluation RAG (ragas) — golden dataset 30-50 questions, gates retrieval > 0.8 / faithfulness > 0.9.
 5. UI Streamlit chatbot (design system V4 conversationnel).
 6. Cabinet pilote (`tenants/cabinet-cgp.yaml`) + déploiement Streamlit Cloud.

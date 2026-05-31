@@ -59,13 +59,21 @@ class Indexer:
         hits: list[dict] = []
         for i in range(len(res["ids"][0])):
             meta = res["metadatas"][0][i]
+            texte = res["documents"][0][i] or ""
             hits.append(
                 {
                     "id": res["ids"][0][i],
                     "reference": meta.get("reference", ""),
                     "source": meta.get("source", ""),
                     "distance": res["distances"][0][i],
-                    "extrait": (res["documents"][0][i] or "")[:200],
+                    "texte": texte,  # document complet (sert au reranking)
+                    "extrait": texte[:200],  # tronqué pour affichage
+                    "parent_id": meta.get("parent_id", ""),
+                    "parent_texte_ref": meta.get("parent_texte_ref", ""),
+                    "type": meta.get("type", ""),
+                    "hierarchie": meta.get("hierarchie", ""),
+                    "url": meta.get("url", ""),
+                    "date_vigueur": meta.get("date_vigueur", ""),
                 }
             )
         return hits
