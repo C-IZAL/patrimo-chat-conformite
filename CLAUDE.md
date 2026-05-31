@@ -8,7 +8,10 @@ tolérance. 4ᵉ produit PATRIMO, **premier RAG**. Cabinet pilote : Cabinet CGP 
 ## Périmètre du corpus (4 sources)
 
 AMF (doctrine) · CIF + PSI (CMF) · DDA (directive + transposition Code des assurances) · **fiscalité
-patrimoniale (CGI)**. Le CGI a été ajouté au cadrage initial c) ; c'est une source **sensible**
+patrimoniale (CGI)**. La **doctrine AMF** est un périmètre **fermé et versionné** de 4 documents
+(`amf_registry.PERIMETRE_AMF`) ; pas d'API AMF → fetch URL puis cache. Les documents hors-vigueur ou
+réduits à un renvoi ESMA sont **exclus** (vérification à la source), les orientations ESMA étant une
+décision de périmètre source future. Le CGI a été ajouté au cadrage initial c) ; c'est une source **sensible**
 (risque de conseil juridique/fiscal) et **datée** (chaque loi de finances la modifie) — d'où des
 obligations gravées (FISC-1/2) et un périmètre **délibérément borné** : assurance-vie, transmission
 (Dutreil), IFI, plus-values, dons. **Hors-scope fiscal, à refuser et non à répondre** : revenus
@@ -42,12 +45,13 @@ conformite_engine/                 # moteur — zéro terme cabinet
     chunkers/
       base.py                      # ABC Chunker + fabrique de métadonnées + parent map + garde-fous bornes
       code_chunker.py              # CMF / Code assurances / CGI (getArticle → romains §, à défaut alinéas 1°/a + parent)
-      amf_chunker.py               # doctrine AMF (détection format : QR / position / instruction)
+      amf_chunker.py               # doctrine AMF : Q/R + position/recommandation (1 chunk/énoncé) ; instruction différée
       dda_chunker.py               # directive UE 2016/97 (article + § ; considérants exclus)
     embedder.py                    # embed_documents / embed_query ; Voyage (défaut) + OpenAI (fallback)
     reranker.py                    # rerank des candidats (Voyage rerank-2) — socle du gate de confiance
     indexer.py                     # chunks → embed_documents → Chroma persisté + parents.json
     loader.py                      # ingestion bornée grandeur nature (périmètre codes) : TOC + /search → cache → chunk
+    amf_registry.py                # PERIMETRE_AMF : liste FERMÉE versionnée de doctrine (URL→cache→chunk→index)
     smoke_index.py                 # CLI : chunk+embed+index mini-corpus, retrieval brut sur 5 questions
   retrieval.py                     # Retriever : embed_query → Chroma → rerank → top-k + confiance + gate (commit 2)
   verificateur.py                  # couche 3 : citations ⊆ contexte + chiffres ⊆ articles cités (FISC-1, déterministe)
@@ -148,6 +152,11 @@ VOYAGE_MAX_TOKENS_REQUETE=3000 VOYAGE_MIN_INTERVALLE_S=21 python -m conformite_e
 python -m conformite_engine.ingestion.loader            # dry-run : énumération + décompte par bloc
 python -m conformite_engine.ingestion.loader --fetch    # récupère + cache (data/raw/) + chunke (pas d'embedding)
 python -m conformite_engine.ingestion.loader --index    # embedde + indexe Chroma + retrieval de contrôle
+
+# Ingestion AMF bornée (périmètre fermé de 4 docs ; pas d'API → URL→cache data/raw/amf/)
+python -m conformite_engine.ingestion.amf_registry           # dry-run : décompte par doc
+python -m conformite_engine.ingestion.amf_registry --fetch   # télécharge les PDF manquants dans le cache
+python -m conformite_engine.ingestion.amf_registry --index   # embedde + indexe Chroma
 
 # Smoke retrieval (commit 2) : embed + rerank + gate sur le store, scope + hors-scope (nécessite VOYAGE)
 python -m conformite_engine.retrieval

@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .amf_registry import PERIMETRE_AMF
 from .chunkers.amf_chunker import AmfChunker
 from .chunkers.dda_chunker import DdaChunker
 from .embedder import get_embedder
@@ -19,16 +20,6 @@ from .indexer import Indexer
 
 _RACINE = Path(__file__).resolve().parents[2]
 _MINI = _RACINE / "data" / "mini_corpus"
-
-# registre des documents AMF du mini-corpus (doc_id + url + date de vigueur)
-_AMF_DOCS = [
-    {
-        "fichier": "DOC-2006-23.pdf",
-        "doc_id": "DOC-2006-23",
-        "url": "https://www.amf-france.org/sites/institutionnel/files/private/2023-10/doc-2006-23_vf7.pdf",
-        "date": "2023-09-28",
-    },
-]
 
 QUESTIONS_DEMARRAGE = [
     "Quelles informations communiquer au client avant la souscription d'un instrument financier ?",
@@ -50,16 +41,16 @@ def construire_mini_corpus():
         parents.update(res.parents)
         print(f"  DDA    {html_path.name:34} → {len(res.chunks):4d} chunks")
 
-    for doc in _AMF_DOCS:
-        p = _MINI / "amf" / doc["fichier"]
+    for doc in PERIMETRE_AMF:  # mini-corpus = docs du périmètre committés en fixture
+        p = _MINI / "amf" / f"{doc.doc_id}.pdf"
         if not p.exists():
             continue
         res = AmfChunker(
-            doc_id=doc["doc_id"], url=doc["url"], date_vigueur=doc["date"]
+            doc_id=doc.doc_id, url=doc.url, date_vigueur=doc.date_vigueur
         ).decouper(p.read_bytes())
         chunks += list(res.chunks)
         parents.update(res.parents)
-        print(f"  AMF    {doc['fichier']:34} → {len(res.chunks):4d} chunks")
+        print(f"  AMF    {doc.doc_id + '.pdf':34} → {len(res.chunks):4d} chunks")
 
     codes = sorted((_MINI / "codes").glob("*.json"))
     if codes:

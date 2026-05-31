@@ -3,8 +3,10 @@
   "sources": {
     "Doctrine AMF": {
       "libelle": "Doctrine AMF",
-      "a_jour_au": "2026-05-30",
-      "perimetre": "DOC-2006-23 (régime CIF) — mini-corpus"
+      "a_jour_au": "2026-05-31",
+      "perimetre": "périmètre FERMÉ de 4 documents : DOC-2006-23 (régime CIF, Q/R), DOC-2013-10 (incitations/rétrocessions MIF2), DOC-2013-13 (rédaction des documents commerciaux), DOC-2010-05 (commercialisation d'instruments complexes)",
+      "exclus": "DOC-2013-02 & DOC-2017-08 (hors-vigueur depuis le 11/10/2022, vérifié à la source) ; DOC-2022-03 (caractère approprié) & DOC-2018-04 (gouvernance produits) = notices minces renvoyant aux orientations ESMA, sans énoncé substantiel — couverture assurée au niveau code (L.533-13, L.533-24/-24-1)",
+      "maintenance": "DOC-2013-10 : version fr6 applicable au 01/01/2027 → ré-ingérer à cette date (analogue loi de finances CGI). DOC-2013-13 : URL 'Version consultée' du site AMF en 404 → version datée la plus récente épinglée, à re-vérifier si le lien est rétabli. Décision de périmètre FUTURE : ingérer les orientations ESMA (adéquation / caractère approprié / gouvernance des produits) comme source à part entière."
     },
     "DDA": {
       "libelle": "Directive (UE) 2016/97",

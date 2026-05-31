@@ -27,6 +27,28 @@ _SECTION = re.compile(r"^(\d+)\.\s+(\S.*)$")
 _SOUS = re.compile(r"^(\d+(?:\.\d+)+)\.?\s+(\S.*)$")
 _PREFIXE_NUM = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
+# --- branche position / recommandation (DOC-2013-10, -2013-13, -2010-05) ---
+# énoncé normatif = un label sur sa propre ligne ; couvre les 3 conventions rencontrées :
+# « Position » (DOC-2013-10), « Position: » / « Recommandation : » (DOC-2013-13), « Position » (DOC-2010-05).
+_LABEL_ENONCE = re.compile(r"^(Position|Recommandation)\s*[:.]?\s*$")
+# entête de section numérotée (1 / 1.1.2 / 4. Position) — sert au parent + à la hiérarchie
+_SECTION_NUM = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(\S.*)$")
+
+
+def _section_de(ligne: str) -> tuple[str, str] | None:
+    """(numéro, titre) si la ligne est une entête de section, sinon None.
+
+    Écarte les notes de bas de page (un numéro suivi d'une phrase finissant par « . ») qui, sinon,
+    seraient prises pour des sections (« 38 Il est rappelé que… »).
+    """
+    m = _SECTION_NUM.match(ligne)
+    if not m:
+        return None
+    num, titre = m.group(1), m.group(2).strip()
+    if titre.endswith(".") and len(titre) > 40:
+        return None
+    return num, titre
+
 
 def detecter_format(texte_debut: str) -> str:
     """Détermine le format d'un document de doctrine AMF à partir de ses premières lignes."""
@@ -52,12 +74,15 @@ class AmfChunker(Chunker):
         couverture, lignes = self._extraire(contenu)
         # le format se lit sur la couverture (le titre « Questions-réponses » est retiré du corps)
         fmt = detecter_format(couverture + "\n" + "\n".join(lignes[:20]))
-        if fmt != "QR":
-            raise NotImplementedError(
-                f"Format AMF '{fmt}' non encore supporté (commit 1 = Q/R seulement). "
-                f"Document : {self.doc_id}."
-            )
-        return self._decouper_qr(lignes)
+        if fmt == "QR":
+            return self._decouper_qr(lignes)
+        if fmt == "position":
+            return self._decouper_positions(lignes)
+        # « instruction » reste différée : aucun doc du périmètre fermé ne l'exige (cf. CLAUDE.md).
+        raise NotImplementedError(
+            f"Format AMF '{fmt}' non supporté (Q/R et position/recommandation seulement). "
+            f"Document : {self.doc_id}."
+        )
 
     # --- extraction PDF nettoyée ---
     @staticmethod
@@ -178,4 +203,96 @@ class AmfChunker(Chunker):
                 source="Doctrine AMF",
             )
 
+        return ResultatChunking(chunks=tuple(chunks), parents=parents)
+
+    # --- découpe position / recommandation en énoncés ---
+    def _decouper_positions(self, lignes: list[str]) -> ResultatChunking:
+        """Un chunk par énoncé normatif (Position/Recommandation), numéroté par type.
+
+        L'énoncé est repéré par son label en ligne seule ; son corps court jusqu'au prochain label ou
+        à la prochaine section. Le texte explicatif (avant le 1er énoncé d'une section) n'est PAS un
+        chunk : il alimente le parent (contexte fourni au LLM). Citation au grain énoncé :
+        « AMF DOC-2013-10, Position 3 ». `contraignant=False` (soft law).
+        """
+        sections: dict[str, list[str]] = {}  # num → lignes (pour le texte parent)
+        titres: dict[str, str] = {}
+        ordre: list[str] = []
+        section_num: str | None = None
+        enonces: list[dict] = []
+        courant: dict | None = None
+
+        for ligne in (l.strip() for l in lignes):
+            if not ligne:
+                continue
+            label = _LABEL_ENONCE.match(ligne)
+            if label:
+                if courant is not None:
+                    enonces.append(courant)
+                courant = {"type": label.group(1).lower(), "section": section_num, "lignes": []}
+                if section_num:
+                    sections[section_num].append(ligne)
+                continue
+            sec = _section_de(ligne)
+            if sec:
+                if courant is not None:
+                    enonces.append(courant)
+                    courant = None
+                section_num, titre = sec
+                if section_num not in sections:
+                    sections[section_num] = []
+                    titres[section_num] = titre
+                    ordre.append(section_num)
+                sections[section_num].append(ligne)
+                continue
+            if section_num:
+                sections[section_num].append(ligne)
+            if courant is not None:
+                courant["lignes"].append(ligne)
+        if courant is not None:
+            enonces.append(courant)
+
+        chunks: list[Chunk] = []
+        compteur = {"position": 0, "recommandation": 0}
+        for e in enonces:
+            corps = nettoyer("\n".join(e["lignes"])).strip()
+            if len(corps) < 30:  # label sans corps réel (artefact d'extraction) → ignoré
+                continue
+            typ = e["type"]
+            compteur[typ] += 1
+            n = compteur[typ]
+            sec = e["section"]
+            abr = "pos" if typ == "position" else "reco"
+            label_aff = "Position" if typ == "position" else "Recommandation"
+            titre_sec = titres.get(sec, "") if sec else ""
+            chunks.append(
+                Chunk(
+                    id=f"amf-{self.doc_id.lower()}-{abr}{n}",
+                    texte=corps,
+                    source="Doctrine AMF",
+                    reference=f"AMF {self.doc_id}, {label_aff} {n}",
+                    type=typ,
+                    parent_id=f"amf-{self.doc_id.lower()}-sec{sec}" if sec else "",
+                    parent_texte_ref=f"AMF {self.doc_id}, section {sec}" if sec else "",
+                    hierarchie=f"AMF {self.doc_id} > {titre_sec}" if titre_sec else f"AMF {self.doc_id}",
+                    url=self.url,
+                    contraignant=False,
+                    date_vigueur=self.date_vigueur,
+                )
+            )
+
+        # parent store : une entrée par section effectivement citée par un énoncé
+        utilisees = {c.parent_id for c in chunks if c.parent_id}
+        parents: dict[str, ParentRef] = {}
+        for sec in ordre:
+            pid = f"amf-{self.doc_id.lower()}-sec{sec}"
+            if pid not in utilisees:
+                continue
+            texte = nettoyer("\n".join(sections[sec])).strip()
+            parents[pid] = ParentRef(
+                parent_id=pid,
+                reference=f"AMF {self.doc_id}, section {sec}",
+                texte=texte,
+                url=self.url,
+                source="Doctrine AMF",
+            )
         return ResultatChunking(chunks=tuple(chunks), parents=parents)
