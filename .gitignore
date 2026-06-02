@@ -26,3 +26,6 @@ data/raw/
 # Virtualenv
 .venv/
 venv/
+
+# Cache des sorties d'évaluation (commit 4)
+data/eval_cache/

@@ -52,11 +52,22 @@ conformite_engine/                 # moteur — zéro terme cabinet
     indexer.py                     # chunks → embed_documents → Chroma persisté + parents.json
     loader.py                      # ingestion bornée grandeur nature (périmètre codes) : TOC + /search → cache → chunk
     amf_registry.py                # PERIMETRE_AMF : liste FERMÉE versionnée de doctrine (URL→cache→chunk→index)
+    dda_registry.py                # PERIMETRE_DDA : périmètre FERMÉ DDA (arts 17-30, conduite+IBIP) ; HTML committé→chunk→index
+    reindex.py                     # indexation UNIFIÉE 4 familles + verifier_corpus_complet (échoue si une source chute)
     smoke_index.py                 # CLI : chunk+embed+index mini-corpus, retrieval brut sur 5 questions
   retrieval.py                     # Retriever : embed_query → Chroma → rerank → top-k + confiance + gate (commit 2)
   verificateur.py                  # couche 3 : citations ⊆ contexte + chiffres ⊆ articles cités (FISC-1, déterministe)
   mentions.py                      # FISC-2 : disclaimer conditionnel + fraîcheur (lus/composés par le code, pas le LLM)
   generator.py                     # couche 2 + orchestration : gate → prompt ancré → LLM → vérif → retry borné → refus (commit 3)
+  eval/                            # commit 4 — golden + métriques + calibration (cœur offline) + run jugé Opus
+    golden.py                      # schéma GoldenItem (+ champs sondes) + charger + valider
+    cache.py                       # cache disque des sorties pipeline (obligatoire) → Pistes rejouables hors-ligne
+    runner.py                      # passe le golden dans le pipeline (réseau) → cache ; sérialisation pure testée
+    metriques.py                   # recall de références + calibration du gate (1D, repli 2D score×concordance)
+    piste_a.py                     # qualité : juge OPUS DIRECT (SDK anthropic) faithfulness/precision + relevancy Voyage
+    piste_c.py                     # sondes FISC-1 : réponse piégée → vérificateur → taux de faux négatifs
+    rapport.py                     # verdicts des gates (A : recall/precision≥0.8, faithfulness≥0.9 ; B : refus)
+    __main__.py                    # CLI : run / calibrer / sondes / qualite / rapport
   __init__.py                      # façade pure
 data/
   corpus_manifest.json             # fraîcheur par source (à jour au / loi de finances) — FISC-2 + maintenance
@@ -164,6 +175,18 @@ python -m conformite_engine.retrieval
 # Smoke génération (commit 3) : réponse ancrée + vérif citations + disclaimer/fraîcheur + refus
 # (nécessite VOYAGE + ANTHROPIC_API_KEY ; tourne sur le store chroma/ existant)
 python -m conformite_engine.generator
+
+# Indexation unifiée + garde-fou de complétude (commit 4) — empêche une source de chuter en silence
+python -m conformite_engine.ingestion.reindex            # vérifie le store (lecture seule, exit≠0 si manque)
+python -m conformite_engine.ingestion.reindex --dda      # (ré)indexe la DDA puis vérifie
+python -m conformite_engine.ingestion.reindex --all      # (ré)indexe codes + AMF + DDA puis vérifie
+
+# Évaluation RAG (commit 4) — cœur offline (cache) + run jugé Opus explicite
+python -m conformite_engine.eval calibrer    # Piste B : seuils + gate refus (offline, sur le cache)
+python -m conformite_engine.eval sondes       # Piste C : taux de faux négatifs FISC-1 (offline, store)
+python -m conformite_engine.eval run          # passe le golden dans le pipeline → cache (PAYANT : Voyage+Anthropic)
+python -m conformite_engine.eval qualite       # Piste A : recall + faithfulness/precision (juge OPUS, PAYANT)
+python -m conformite_engine.eval rapport [--qualite]   # consolide B/C (+A) + verdict des gates
 ```
 
 ## Roadmap commits
@@ -176,9 +199,21 @@ python -m conformite_engine.generator
    contrainte (citations entre crochets), vérificateur déterministe (citations ⊆ contexte, chiffres ⊆
    articles cités — FISC-1), retry borné nommant l'anomalie puis refus `refus_invérifiable` distinct,
    mentions FISC-2 (disclaimer conditionnel + fraîcheur) composées par le code.
-4. Évaluation RAG (ragas) — golden dataset 30-50 questions, gates retrieval > 0.8 / faithfulness > 0.9.
+4. **Évaluation RAG** 🟡 *en cours* — golden dataset **figé à 46 q / 6 blocs** (vérifié contre le store),
+   DDA ingérée (le store omettait la DDA → corrigé) + garde-fou de complétude (`reindex`), harness 3
+   pistes : **A** qualité (recall déterministe + juge Opus faithfulness/precision + relevancy Voyage),
+   **B** calibration du gate (1D, repli 2D score×concordance), **C** sondes FISC-1. *Reste : le run
+   payant (`eval run` + `eval qualite`) → calibration des seuils `RETRIEVAL_SEUIL_*` + rapport final.*
+   Mesure C déjà obtenue (hors-ligne) : **100 % de faux négatifs FISC-1** (le contrôle de magnitude est
+   aveugle au mis-assignement sémantique — défense portée par la couche 2, pas le vérificateur).
 5. UI Streamlit chatbot (design system V4 conversationnel).
 6. Cabinet pilote (`tenants/cabinet-cgp.yaml`) + déploiement Streamlit Cloud.
+
+**Déviation de cadrage (commit 4)** : le juge de qualité prévu était `ragas`. ragas 0.4.3 est
+structurellement incompatible avec l'env épinglé (force langchain-0.3, downgrade `openai` 2→1, conflit
+interne instructor/openai, +147 paquets) → remplacé par un **juge Opus direct** via le SDK `anthropic`
+déjà épinglé (aucune nouvelle dépendance, prompts versionnés `piste_a.VERSION_PROMPTS` et auditables).
+Déviation justifiée analogue à « Voyage rerank-2 vs Cohere ».
 
 ## Workflow de build (rappel session)
 
