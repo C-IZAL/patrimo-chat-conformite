@@ -10,8 +10,9 @@
     },
     "DDA": {
       "libelle": "Directive (UE) 2016/97",
-      "a_jour_au": "2026-05-30",
-      "perimetre": "articles (considérants exclus)"
+      "a_jour_au": "2026-06-02",
+      "perimetre": "périmètre FERMÉ d'articles de conduite des affaires (Chap. V, arts 17-25) + IBIP (Chap. VI, arts 26-30) — soit arts 17 à 30 ; considérants exclus (CHUNK-3). Source d'appoint (DDA-1) : le Code des assurances reste prioritaire pour la citation. Registre : conformite_engine/ingestion/dda_registry.py (PERIMETRE_DDA)",
+      "indexation": "indexée le 2026-06-02 (61 chunks). NOTE : ce bloc surdéclarait l'indexation avant cette date (la DDA n'était pas dans le store, 0 chunk) — écart détecté à la vérif du golden C4 et corrigé. Garde-fou désormais en place : conformite_engine/ingestion/reindex.py (verifier_corpus_complet) échoue bruyamment si une source tombe du store."
     },
     "CMF": {
       "libelle": "Code monétaire et financier",
