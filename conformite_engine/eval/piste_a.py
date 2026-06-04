@@ -25,19 +25,27 @@ import unicodedata
 from ..generator import ClientLLM
 from .metriques import recall_references
 
-VERSION_PROMPTS = "v1"  # prompts versionnés (toute modif = nouvelle version traçable)
+VERSION_PROMPTS = "v2"  # v2 (commit 4) : exclut les citations de la décompo + accepte la paraphrase
+                        # directement étayée. v1 sur-comptait (citations re-jugées + paraphrases strictes).
 
 _SYS_DECOMPOSITION = (
     "Tu es un évaluateur rigoureux. Décompose le texte fourni en affirmations ATOMIQUES "
     "(une idée factuelle vérifiable par ligne). Ne reformule pas, n'ajoute rien, n'interprète pas. "
+    "N'extrais AUCUNE affirmation portant sur une référence ou une source (numéro d'article, de "
+    "paragraphe, de question-réponse, de position, de directive) : ces mentions sont vérifiées "
+    "ailleurs (couche 3), pas ici. Ne retiens que le CONTENU factuel substantiel. "
     "Réponds uniquement par la liste, une affirmation par ligne."
 )
 _SYS_FIDELITE = (
-    "Tu vérifies si des affirmations sont ENTIÈREMENT étayées par un contexte documentaire. "
-    "Pour CHAQUE affirmation numérotée, réponds sur sa propre ligne au format « N: OUI » si elle est "
-    "entièrement étayée par le contexte, « N: NON » sinon (chiffre, condition ou nuance non étayés = "
-    "NON). N'utilise AUCUNE connaissance extérieure."
+    "Tu vérifies si des affirmations sont étayées par un contexte documentaire. Une affirmation est "
+    "étayée si le contexte la soutient EXPLICITEMENT ou via une paraphrase / reformulation / "
+    "inférence DIRECTE et raisonnable. Pour CHAQUE affirmation numérotée, réponds sur sa propre ligne "
+    "au format « N: OUI » si elle est étayée en ce sens, « N: NON » seulement si l'information — ou "
+    "une nuance qui en change le sens (un chiffre, une condition, un caractère absolu) — est absente "
+    "du contexte ou le contredit. N'utilise AUCUNE connaissance extérieure."
 )
+
+_CROCHET = re.compile(r"\[[^\[\]]+\]")  # citations en ligne — retirées avant la décompo (couche 3)
 _SYS_PRECISION = (
     "Tu juges la pertinence d'extraits documentaires pour répondre à une question de conformité. "
     "Pour CHAQUE extrait numéroté, réponds sur sa propre ligne « N: OUI » s'il est pertinent et utile "
@@ -56,12 +64,19 @@ _VERDICT = re.compile(r"\b(OUI|NON)\b")
 
 
 def _lignes_affirmations(texte: str) -> tuple[str, ...]:
-    """Lignes non vides, débarrassées de la numérotation / puces."""
+    """Lignes non vides, débarrassées de numérotation/puces ; titres et préambules écartés.
+
+    v2 : on jette les titres markdown (« # … ») et les préambules/titres de section (lignes finissant
+    par « : ») — ce ne sont pas des affirmations factuelles et ils gonflaient le compte (et les échecs).
+    """
     out = []
     for ligne in texte.splitlines():
         nette = _PUCE.sub("", ligne).strip()
-        if nette:
-            out.append(nette)
+        if not nette or nette.startswith("#"):
+            continue
+        if nette.endswith(":") and len(nette) < 80:  # préambule / titre de section
+            continue
+        out.append(nette)
     return tuple(out)
 
 
@@ -75,7 +90,9 @@ def _lire_verdicts(texte: str, n: int) -> tuple[bool, ...]:
 
 # --- métriques jugées ---------------------------------------------------------------------------
 def decomposer(juge: ClientLLM, reponse: str) -> tuple[str, ...]:
-    return _lignes_affirmations(juge.completer(_SYS_DECOMPOSITION, f"Texte :\n{reponse}"))
+    # on retire d'abord les citations en ligne [réf] : elles relèvent de la couche 3, pas du juge
+    texte = _CROCHET.sub("", reponse)
+    return _lignes_affirmations(juge.completer(_SYS_DECOMPOSITION, f"Texte :\n{texte}"))
 
 
 def verifier_fidelite(

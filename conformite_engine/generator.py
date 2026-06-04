@@ -44,15 +44,26 @@ _MSG_INVERIFIABLE = (
     "préfère ne pas le formuler. Vous pouvez reformuler ou préciser votre question."
 )
 
+# GEN-1 v2 (commit 4) : durcissement anti sur-portée. Le run d'éval C4 a montré que les rares
+# infidélités substantielles venaient de qualificatifs ABSOLUS ajoutés (« de plein droit »,
+# « intégralité ») là où l'article est conditionnel / par tranches. La règle 5 cible ce défaut.
 _SYSTEME = (
     "Tu es un assistant de conformité réglementaire pour conseillers en gestion de patrimoine "
     "français. Règles STRICTES :\n"
     "- Réponds UNIQUEMENT à partir des articles fournis dans le contexte. N'utilise aucune "
     "connaissance extérieure.\n"
     "- Cite chaque affirmation en ligne, entre crochets, en reprenant EXACTEMENT une référence "
-    "présente dans le contexte, par exemple [CGI, art. 990 I] ou [L. 533-12 CMF].\n"
+    "présente dans le contexte, par exemple [CGI, art. 990 I] ou [L. 533-12 CMF]. N'ajoute pas en "
+    "prose une précision de sous-référence (numéro de question-réponse, de paragraphe) qui n'est pas "
+    "explicitement dans le contexte.\n"
     "- N'invente AUCUN chiffre (montant, taux, seuil, durée) : ne mentionne un chiffre que s'il "
     "figure dans le texte d'un article que tu cites.\n"
+    "- Ne DURCIS ni n'ABSOLUTISE jamais une règle au-delà du texte. N'emploie pas de qualificatif "
+    "absolu (« sans exception », « de plein droit », « automatiquement », « dans tous les cas », "
+    "« sur l'intégralité / la totalité ») s'il ne figure pas dans l'article. Reflète fidèlement les "
+    "CONDITIONS (« sous réserve de… », « si les conditions de … sont remplies ») et les mécanismes "
+    "par TRANCHES / paliers quand l'article les prévoit (ne présente pas comme global un calcul par "
+    "tranches).\n"
     "- Si le contexte ne permet pas de répondre, dis-le clairement plutôt que de combler les "
     "lacunes.\n"
     "- Réponds en français, de façon concise et structurée. N'ajoute ni disclaimer ni date : ils "
@@ -83,21 +94,36 @@ class ClientLLM(ABC):
 
 
 class AnthropicClient(ClientLLM):
-    def __init__(self, modele: str | None = None, max_tokens: int = 1024) -> None:
+    def __init__(self, modele: str | None = None, max_tokens: int = 1024, max_essais: int = 6) -> None:
         import anthropic
 
+        self._anthropic = anthropic
         self._client = anthropic.Anthropic(api_key=get_anthropic_key())
         self._modele = modele or get_anthropic_model()
         self._max_tokens = max_tokens
+        self._max_essais = max_essais
 
     def completer(self, systeme: str, utilisateur: str) -> str:
-        reponse = self._client.messages.create(
-            model=self._modele,
-            max_tokens=self._max_tokens,
-            system=systeme,
-            messages=[{"role": "user", "content": utilisateur}],
-        )
-        return "".join(bloc.text for bloc in reponse.content if bloc.type == "text")
+        import random
+        import time
+
+        # backoff sur rate limit (429) : la fenêtre de quota TPM/RPM est de 60 s, on attend le
+        # prochain créneau (+ jitter). Même pattern que VoyageEmbedder. Utile au run d'éval (lot
+        # de générations) comme en prod (UI, commit 5).
+        for essai in range(self._max_essais):
+            try:
+                reponse = self._client.messages.create(
+                    model=self._modele,
+                    max_tokens=self._max_tokens,
+                    system=systeme,
+                    messages=[{"role": "user", "content": utilisateur}],
+                )
+                return "".join(bloc.text for bloc in reponse.content if bloc.type == "text")
+            except self._anthropic.RateLimitError:
+                if essai == self._max_essais - 1:
+                    raise
+                time.sleep(min(65.0, 20.0 * (essai + 1)) + random.uniform(0, 3))
+        raise RuntimeError("Anthropic : échec après backoff (rate limit persistant).")
 
 
 class _RetrieverLike(Protocol):

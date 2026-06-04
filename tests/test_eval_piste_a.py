@@ -27,9 +27,11 @@ class _Juge(ClientLLM):
     def __init__(self, decomposition="", fidelite="", precision=""):
         self._d, self._f, self._p = decomposition, fidelite, precision
         self.appels = 0
+        self.dernier_user = ""
 
     def completer(self, systeme: str, utilisateur: str) -> str:
         self.appels += 1
+        self.dernier_user = utilisateur
         if "Affirmations :" in utilisateur:
             return self._f
         if "Extraits :" in utilisateur:
@@ -52,6 +54,20 @@ def test_decomposer_nettoie_puces_et_numeros():
     juge = _Juge(decomposition="1. L'abattement est de 152 500 €\n- Le taux est de 20 %\n\n")
     aff = decomposer(juge, "peu importe")
     assert aff == ("L'abattement est de 152 500 €", "Le taux est de 20 %")
+
+
+def test_decomposer_retire_les_citations_avant_le_juge():
+    # v2 : les citations [réf] sont retirées du texte AVANT décomposition (couche 3, pas le juge)
+    juge = _Juge(decomposition="L'abattement est de 152 500 €")
+    decomposer(juge, "L'abattement est de 152 500 € [CGI, art. 990 I].")
+    assert "[CGI, art. 990 I]" not in juge.dernier_user
+    assert "152 500" in juge.dernier_user
+
+
+def test_decomposer_ecarte_titres_et_preambules():
+    # v2 : préambules et titres markdown ne sont pas des affirmations
+    juge = _Juge(decomposition="Voici la décomposition :\n# Champ d'application\nLe taux est de 20 %")
+    assert decomposer(juge, "x") == ("Le taux est de 20 %",)
 
 
 def test_verifier_fidelite_lit_les_verdicts_dans_l_ordre():
