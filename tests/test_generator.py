@@ -109,6 +109,27 @@ def test_deux_refus_sont_des_messages_distincts():
     assert hors.texte != inv.texte  # UX + debug : refus C2 ≠ refus C3
 
 
+def test_declin_structure_refus_hors_contexte_sans_mentions():
+    # contexte hors-sujet : le LLM émet le marqueur de déclin → refus distinct, AUCUNE mention
+    hits = [_hit("CGI, art. 757 B", "CGI", "Régime des primes versées après 70 ans.")]
+    client = FakeClient("HORS_CONTEXTE")
+    gen = Generator(FakeRetriever(_resultat(hits)), client)
+    rep = gen.repondre("quelle est la procédure de divorce ?")
+    assert rep.statut == "refus_hors_contexte"
+    assert client.appels == 1  # une génération, pas de retry
+    assert rep.citations == ()
+    assert rep.disclaimer == "" and rep.fraicheur == ""  # un déclin ne porte ni disclaimer ni fraîcheur
+    assert rep.texte and "HORS_CONTEXTE" not in rep.texte  # message composé par le code, pas le marqueur
+
+
+def test_refus_hors_contexte_distinct_du_hors_corpus():
+    hits = [_hit("CGI, art. 757 B", "CGI", "x")]
+    ctx = Generator(FakeRetriever(_resultat(hits)), FakeClient("HORS_CONTEXTE")).repondre("a")
+    corpus = Generator(FakeRetriever(_resultat([], refus=True)), FakeClient()).repondre("b")
+    assert ctx.statut == "refus_hors_contexte" and corpus.statut == "refus_hors_corpus"
+    assert ctx.texte != corpus.texte  # messages distincts (UX + debug)
+
+
 def test_disclaimer_standard_si_pas_cgi():
     hits = [_hit("L. 533-12 CMF", "CMF", "Le conseiller agit de manière honnête et loyale.")]
     client = FakeClient("Le conseiller agit de manière honnête et loyale [L. 533-12 CMF].")

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .cache import CacheDisque
 from .golden import charger
-from .metriques import calibrer_1d, calibrer_2d
+from .metriques import calibrer_1d, calibrer_2d, evaluer_refus_systeme
 from .piste_a import VERSION_PROMPTS, evaluer_qualite
 from .piste_c import charger_hits_articles, sonder, taux_faux_negatifs
 from .rapport import verdict_piste_a, verdict_piste_b
@@ -48,13 +48,23 @@ def cmd_run(args) -> None:
 
 
 def cmd_calibrer(args) -> None:
-    points = [point_depuis_sortie(d) for d in charger_sorties(CacheDisque(_CACHE), _items())]
-    if not points:
+    sorties = charger_sorties(CacheDisque(_CACHE), _items())
+    if not sorties:
         print("Cache vide — lance d'abord `run`.")
         return
+    points = [point_depuis_sortie(d) for d in sorties]
+
+    # Piste B au niveau SYSTÈME (déterministe sur statut_systeme : gate OU déclin génération)
+    rs = evaluer_refus_systeme(sorties)
+    print("=== Piste B — refus au niveau SYSTÈME (gate + génération) ===")
+    print(f"  refus négatifs : {rs.taux_refus_negatifs:.0%} ({rs.n_negatifs} négatifs) | "
+          f"faux refus in-scope : {list(rs.faux_refus_inscope)} ({rs.n_inscope} in-scope)")
+    ok_sys = rs.taux_refus_negatifs == 1.0 and not rs.faux_refus_inscope
+    print(f"  → GATE système {'✅' if ok_sys else '❌'}")
+
     v = verdict_piste_b(points)
     c1 = calibrer_1d(points)
-    print("=== Piste B — calibration du gate de refus ===")
+    print("\n=== Calibration du seuil de gate (informe le seuil, secondaire vu le filet génération) ===")
     print(f"  1D séparable : {c1.separable}  (seuil_refus={c1.seuil_refus}, faux refus={list(c1.faux_refus)})")
     if not (c1.separable and not c1.faux_refus):
         c2 = calibrer_2d(points)

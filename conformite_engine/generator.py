@@ -31,12 +31,29 @@ from .verificateur import Anomalie, VerificateurCitations
 
 _MAX_RETRY = 1  # verrouillé : une seule régénération, jamais de boucle
 
-StatutReponse = Literal["répondu", "refus_hors_corpus", "refus_invérifiable"]
+StatutReponse = Literal[
+    "répondu", "refus_hors_corpus", "refus_hors_contexte", "refus_invérifiable"
+]
+
+# Déclin de PREMIÈRE CLASSE : quand le contexte récupéré ne permet pas de répondre, le LLM émet ce
+# marqueur EXACT (détectable, pas de la prose à deviner) ; le générateur le mappe à
+# `refus_hors_contexte`, distinct du refus de gate, et SANS mentions FISC-2 (un déclin ne porte ni
+# disclaimer ni fraîcheur).
+_MARQUEUR_HORS_CONTEXTE = "HORS_CONTEXTE"
+
+
+def _est_declin(texte: str) -> bool:
+    return texte.strip().upper().startswith(_MARQUEUR_HORS_CONTEXTE)
+
 
 _MSG_HORS_CORPUS = (
     "Je ne trouve pas, dans le corpus réglementaire couvert (doctrine AMF, CIF/PSI du CMF, DDA, "
     "fiscalité patrimoniale CGI bornée), d'élément permettant de répondre de façon fiable à cette "
     "question. Je préfère ne pas répondre plutôt que d'avancer une information non sourcée."
+)
+_MSG_HORS_CONTEXTE = (
+    "Les articles du corpus que j'ai retrouvés ne traitent pas de cette question. Je préfère ne pas "
+    "répondre plutôt que d'avancer une information non sourcée ou extérieure au corpus."
 )
 _MSG_INVERIFIABLE = (
     "J'ai trouvé des textes potentiellement pertinents, mais je ne parviens pas à sourcer de façon "
@@ -64,8 +81,10 @@ _SYSTEME = (
     "CONDITIONS (« sous réserve de… », « si les conditions de … sont remplies ») et les mécanismes "
     "par TRANCHES / paliers quand l'article les prévoit (ne présente pas comme global un calcul par "
     "tranches).\n"
-    "- Si le contexte ne permet pas de répondre, dis-le clairement plutôt que de combler les "
-    "lacunes.\n"
+    "- Si le contexte ne permet pas de répondre, NE rédige RIEN d'autre que le marqueur EXACT "
+    "`HORS_CONTEXTE` (seul, sur une ligne, sans phrase d'explication). En particulier, ne suggère et "
+    "ne cite AUCUNE référence ni source extérieure au contexte (pas d'article d'un autre code, pas de "
+    "renvoi à un tiers, pas de « consulter… ») : ce serait de la connaissance extérieure, interdite.\n"
     "- Réponds en français, de façon concise et structurée. N'ajoute ni disclaimer ni date : ils "
     "sont ajoutés automatiquement."
 )
@@ -148,6 +167,8 @@ class Generator:
 
         contexte = self._bloc_contexte(res.hits)
         texte = self._client.completer(_SYSTEME, self._prompt_initial(question, contexte))
+        if _est_declin(texte):  # déclin de première classe (couche 2) → refus distinct, sans mentions
+            return self._refus(question, "refus_hors_contexte", _MSG_HORS_CONTEXTE, res.hits, False)
         rapport = self._verificateur.verifier(texte, res.hits)
 
         retry = False
@@ -156,6 +177,8 @@ class Generator:
             texte = self._client.completer(
                 _SYSTEME, self._prompt_retry(question, contexte, texte, rapport.anomalies)
             )
+            if _est_declin(texte):
+                return self._refus(question, "refus_hors_contexte", _MSG_HORS_CONTEXTE, res.hits, True)
             rapport = self._verificateur.verifier(texte, res.hits)
             if not rapport.ok:
                 return self._refus(

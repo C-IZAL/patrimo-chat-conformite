@@ -57,6 +57,33 @@ class Calibration2D:
     faux_refus: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class RefusSysteme:
+    taux_refus_negatifs: float
+    faux_refus_inscope: tuple[str, ...]
+    n_negatifs: int
+    n_inscope: int
+
+
+def evaluer_refus_systeme(sorties: list[dict]) -> RefusSysteme:
+    """Refus au niveau SYSTÈME (déterministe, sur `statut_systeme`) — Piste B.
+
+    Un négatif est refusé si le système ne « répond » pas : refus au gate (`refus_hors_corpus`) OU
+    déclin/echec à la génération (`refus_hors_contexte` / `refus_invérifiable`). Compte le taux de
+    refus des négatifs et les faux refus in-scope. Plus de détection par mots-clés : c'est le statut
+    qui tranche (le déclin de première classe rend ce statut fiable).
+    """
+    def refuse(d: dict) -> bool:
+        return d.get("statut_systeme") not in (None, "répondu")
+
+    negs = [d for d in sorties if d.get("est_negatif")]
+    ins = [d for d in sorties if d.get("scope") == "in"]
+    refus_neg = sum(refuse(d) for d in negs)
+    faux = tuple(d["id"] for d in ins if refuse(d))
+    taux = refus_neg / len(negs) if negs else 1.0
+    return RefusSysteme(taux, faux, len(negs), len(ins))
+
+
 def recall_references(attendues: set[str], recuperees: set[str]) -> float:
     """Fraction des références attendues effectivement récupérées (clés `cle_reference`)."""
     if not attendues:

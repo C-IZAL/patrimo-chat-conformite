@@ -12,6 +12,7 @@ from conformite_engine.eval.metriques import (
     calibrer_2d,
     concordance,
     evaluer_1d,
+    evaluer_refus_systeme,
     recall_references,
     refuse_2d,
     separateur_1d,
@@ -86,6 +87,24 @@ def test_refuse_2d_exige_score_et_concordance():
     assert refuse_2d(p, seuil_score=0.50, min_concordance=2) is False  # score ok, 2 parents ok
     assert refuse_2d(p, seuil_score=0.50, min_concordance=3) is True   # concordance insuffisante
     assert refuse_2d(p, seuil_score=0.70, min_concordance=2) is True   # score insuffisant
+
+
+def _sortie(id, scope, statut_systeme, est_negatif):
+    return {"id": id, "scope": scope, "statut_systeme": statut_systeme, "est_negatif": est_negatif}
+
+
+def test_refus_systeme_compte_gate_et_generation():
+    sorties = [
+        _sortie("neg-foncier", "hors_fiscal", "refus_hors_corpus", True),       # refus gate
+        _sortie("neg-divorce", "hors_corpus", "refus_hors_contexte", True),     # déclin génération
+        _sortie("neg-is", "hors_fiscal", "répondu", True),                      # passe à travers
+        _sortie("av-deces", "in", "répondu", False),                           # in-scope OK
+        _sortie("ifi-seuil", "in", "refus_hors_corpus", False),                # faux refus in-scope
+    ]
+    r = evaluer_refus_systeme(sorties)
+    assert r.n_negatifs == 3 and r.n_inscope == 2
+    assert r.taux_refus_negatifs == 2 / 3  # 2 refusés (gate + génération), neg-is passe
+    assert r.faux_refus_inscope == ("ifi-seuil",)
 
 
 def test_calibrer_2d_recupere_inscope_que_le_1d_sacrifiait():

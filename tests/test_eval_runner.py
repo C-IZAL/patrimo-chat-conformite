@@ -49,16 +49,31 @@ def test_serialiser_inscope_avec_reponse():
     assert d["cles_attendues"] == ["cgi:990 i"]
     assert d["cles_recuperees"] == ["cgi:990 i"]  # le § est replié au grain article
     assert d["reponse"]["statut"] == "répondu"
+    assert d["statut_systeme"] == "répondu"
     assert d["hits"][0]["parent_id"] == "cgi-990i"
 
 
-def test_serialiser_negatif_sans_reponse():
+def test_serialiser_negatif_refuse_au_gate():
     item = _item("neg-is", "hors_fiscal", [], refus="refus_hors_corpus")
     res = _res("Q ?", True, "refus", 0.21, [_hit("CGI, art. 256 A", 0.21, "tva")])
     d = serialiser_sortie(item, res, None)
     assert d["est_negatif"] is True
     assert d["reponse"] is None
     assert d["cles_attendues"] == []
+    assert d["statut_systeme"] == "refus_hors_corpus"  # refusé au gate
+
+
+def test_serialiser_negatif_decline_en_generation():
+    # négatif qui passe le gate puis décline à la génération → statut système refus_hors_contexte
+    item = _item("neg-divorce", "hors_corpus", [], refus="refus_hors_corpus")
+    res = _res("Q ?", False, "faible", 0.55, [_hit("CGI, art. 757 B", 0.55, "p757")])
+    rep = ReponseConforme(
+        question="Q ?", statut="refus_hors_contexte", texte="…déclin…", niveau_confiance="refus",
+        citations=(), sources=(), disclaimer="", fraicheur="", anomalies=(),
+        retry_effectue=False, hits=res.hits,
+    )
+    d = serialiser_sortie(item, res, rep)
+    assert d["statut_systeme"] == "refus_hors_contexte"
 
 
 def test_point_depuis_sortie():

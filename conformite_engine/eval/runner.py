@@ -31,6 +31,13 @@ def serialiser_sortie(item: GoldenItem, res: ResultatRecherche, reponse) -> dict
         for h in res.hits
     ]
     cles_rec = sorted({h["cle"] for h in hits if h["cle"]})
+    # statut SYSTÈME déterministe : refus au gate, sinon statut de génération (répondu / refus_*)
+    if res.refus:
+        statut_systeme = "refus_hors_corpus"
+    elif reponse is not None:
+        statut_systeme = reponse.statut
+    else:
+        statut_systeme = None  # non généré (sonde) — exclu de la métrique de refus
     rep = None
     if reponse is not None:
         rep = {
@@ -59,6 +66,7 @@ def serialiser_sortie(item: GoldenItem, res: ResultatRecherche, reponse) -> dict
         "score_top1": res.score_top1,
         "niveau_retriever": res.niveau,
         "refus_retriever": res.refus,
+        "statut_systeme": statut_systeme,
         "cles_recuperees": cles_rec,
         "hits": hits,
         "reponse": rep,
@@ -88,7 +96,9 @@ def executer_pipeline(items, retriever, generator, cache, k: int = 5, regenerer:
             continue
         res = retriever.rechercher(item.question, k=k)
         reponse = None
-        if item.scope == "in" and not res.refus:
+        # on génère pour les in-scope ET les négatifs qui passent le gate (mesure du refus SYSTÈME :
+        # le déclin de génération est la 2ᵉ ligne de défense). Sondes exclues (Piste C).
+        if not res.refus:
             reponse = generator.repondre(item.question, k=k)
         d = serialiser_sortie(item, res, reponse)
         cache.enregistrer(item.id, d)
