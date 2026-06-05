@@ -25,8 +25,9 @@ import unicodedata
 from ..generator import ClientLLM
 from .metriques import recall_references
 
-VERSION_PROMPTS = "v2"  # v2 (commit 4) : exclut les citations de la décompo + accepte la paraphrase
-                        # directement étayée. v1 sur-comptait (citations re-jugées + paraphrases strictes).
+VERSION_PROMPTS = "v3"  # v2 : faithfulness (citations exclues + paraphrase acceptée).
+                        # v3 : precision aussi assouplie — « pertinent même partiellement » (fondement,
+                        # définition, condition, exception, articulation), v1/v2 exigeaient « utilisé ».
 
 _SYS_DECOMPOSITION = (
     "Tu es un évaluateur rigoureux. Décompose le texte fourni en affirmations ATOMIQUES "
@@ -48,8 +49,10 @@ _SYS_FIDELITE = (
 _CROCHET = re.compile(r"\[[^\[\]]+\]")  # citations en ligne — retirées avant la décompo (couche 3)
 _SYS_PRECISION = (
     "Tu juges la pertinence d'extraits documentaires pour répondre à une question de conformité. "
-    "Pour CHAQUE extrait numéroté, réponds sur sa propre ligne « N: OUI » s'il est pertinent et utile "
-    "pour répondre à la question, « N: NON » sinon."
+    "Un extrait est PERTINENT s'il aide à répondre même PARTIELLEMENT : fondement juridique, "
+    "définition, condition, exception, champ d'application, ou articulation avec la règle. Pour CHAQUE "
+    "extrait numéroté, réponds sur sa propre ligne « N: OUI » s'il est pertinent en ce sens, « N: NON » "
+    "SEULEMENT s'il porte sur un autre sujet, sans lien utile pour répondre."
 )
 
 
