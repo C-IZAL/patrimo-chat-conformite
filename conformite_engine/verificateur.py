@@ -119,10 +119,35 @@ def _normaliser_nombre(brut: str) -> str:
     return s
 
 
+# nombres français EN TOUTES LETTRES (périmètre BORNÉ : durées / âges / seuils écrits en lettres dans
+# les textes légaux — « huit ans », « soixante-dix ans »). Pas un parseur NLP : vocabulaire fermé,
+# composés irréguliers inclus comme clés, appariés du plus long au plus court (« soixante-dix » avant
+# « soixante »). « un / une » EXCLUS (articles → fausseraient « 1 » partout) ; « pour cent » (= %)
+# retiré avant le scan pour ne pas lire « cent » comme 100.
+_MOTS_NOMBRES: dict[str, str] = {
+    "zero": "0", "deux": "2", "trois": "3", "quatre": "4", "cinq": "5", "six": "6", "sept": "7",
+    "huit": "8", "neuf": "9", "dix": "10", "onze": "11", "douze": "12", "treize": "13",
+    "quatorze": "14", "quinze": "15", "seize": "16", "dix-sept": "17", "dix-huit": "18",
+    "dix-neuf": "19", "vingt": "20", "trente": "30", "quarante": "40", "cinquante": "50",
+    "soixante": "60", "soixante-cinq": "65", "soixante-dix": "70", "quatre-vingt": "80",
+    "quatre-vingts": "80", "quatre-vingt-dix": "90", "cent": "100", "mille": "1000",
+}
+_RE_MOTS_NOMBRES = re.compile(
+    r"\b(" + "|".join(re.escape(m) for m in sorted(_MOTS_NOMBRES, key=len, reverse=True)) + r")\b"
+)
+
+
+def _nombres_en_lettres(texte: str) -> set[str]:
+    """Valeurs (en chiffres) des nombres écrits en toutes lettres présents dans le texte source."""
+    t = re.sub(r"pour\s+cent", " ", _sans_accents(texte).lower())
+    return {_MOTS_NOMBRES[m] for m in _RE_MOTS_NOMBRES.findall(t)}
+
+
 def _nombres_du_texte(texte: str) -> set[str]:
     nombres: set[str] = set()
     for m in _NOMBRE_SOURCE.finditer(texte):
         nombres.add(_normaliser_nombre(m.group(0)))
+    nombres |= _nombres_en_lettres(texte)  # FISC-1 : « huit ans » ≡ « 8 ans », « soixante-dix » ≡ 70
     return nombres
 
 

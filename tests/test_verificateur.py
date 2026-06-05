@@ -12,6 +12,7 @@ from __future__ import annotations
 from conformite_engine.retrieval import Hit
 from conformite_engine.verificateur import (
     VerificateurCitations,
+    _nombres_du_texte,
     cle_reference,
 )
 
@@ -32,6 +33,27 @@ def _hit(reference: str, source: str, texte: str, parent_texte: str | None = Non
 
 def _verif():
     return VerificateurCitations()
+
+
+def test_nombres_du_texte_reconnait_les_lettres():
+    nums = _nombres_du_texte("à huit ans pour les contrats ; après l'âge de soixante-dix ans ; quinze jours")
+    assert {"8", "70", "15"} <= nums
+    # « un/une » exclus (articles) et « pour cent » (= %) non lu comme 100
+    sans = _nombres_du_texte("un contrat soumis à vingt pour cent")
+    assert "1" not in sans and "100" not in sans and "20" in sans
+
+
+def test_chiffre_en_lettres_dans_la_source_n_est_pas_fantome():
+    # le texte légal écrit « huit ans » / « soixante-dix ans » ; la réponse dit « 8 ans » / « 70 ans »
+    hits = [
+        _hit("CGI, art. 125-0 A", "CGI", "Le taux de 7,5 % s'applique à huit ans pour les contrats."),
+        _hit("CGI, art. 757 B", "CGI", "à raison des primes versées après l'âge de soixante-dix ans."),
+    ]
+    rapport = _verif().verifier(
+        "Le seuil est de 8 ans [CGI, art. 125-0 A] ; le régime vise les primes après 70 ans [CGI, art. 757 B].",
+        hits,
+    )
+    assert rapport.ok  # huit→8, soixante-dix→70 reconnus : aucun chiffre_non_source
 
 
 def test_reponse_propre_sans_anomalie():
