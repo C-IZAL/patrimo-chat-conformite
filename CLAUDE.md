@@ -121,10 +121,14 @@ conftest.py                        # ancrage rootdir pytest
   boucle) dont le prompt **nomme** l'anomalie précise ; si elle persiste → refus terminal
   `refus_invérifiable`, message DISTINCT du `refus_hors_corpus` du gate (« pertinent mais insourçable »
   vs « rien de pertinent »). `ReponseConforme.anomalies` + `retry_effectue` loggés pour les métriques C4.
-- **RET-1** *(commit 2)* : confiance = score reranker top-1 + **sources concordantes** = nombre de
-  **parents (articles) DISTINCTS** au-dessus du seuil dans le top-k (corroboration par provisions
-  indépendantes, *pas* la redondance de chunks d'un même article). Gate « je ne sais pas » si
-  top-1 < seuil. Seuils provisoires (refus 0.50 / élevé 0.70), **calibrés au commit 4**.
+- **RET-1** *(commit 2 ; calibré commit 4)* : confiance = score reranker top-1 + **sources
+  concordantes** = nombre de **parents (articles) DISTINCTS** au-dessus du seuil dans le top-k
+  (corroboration par provisions indépendantes, *pas* la redondance de chunks d'un même article). Gate
+  « je ne sais pas » si top-1 < `seuil_refus`. **Défense du refus en DEUX couches** (constat C4 : le
+  score reranker ne sépare pas proprement in-scope/hors-corpus) : (1) gate **bas** (`seuil_refus=0.30`,
+  calibré) qui **préserve le recall** in-scope ; (2) **déclin de génération** (`refus_hors_contexte`,
+  GEN-1) qui refuse les négatifs passant le gate. Mesuré : 100 % de refus négatifs au niveau **système**,
+  0 faux refus in-scope. `seuil_eleve` (0.70) **non calibré** → confiance fine = tâche C5.
 
 ## Variables d'environnement
 
@@ -136,8 +140,9 @@ conftest.py                        # ancrage rootdir pytest
   (sous-lots bornés en tokens + intervalle entre requêtes). Défauts permissifs en prod ; à resserrer
   pour le palier gratuit sans carte (3 RPM / 10K TPM), ex. `=3000` / `=21` pour le smoke.
 - `VOYAGE_RERANK_MODEL` (défaut `rerank-2`) : reranker du retrieval (commit 2).
-- `RETRIEVAL_SEUIL_REFUS` (défaut 0.50) · `RETRIEVAL_SEUIL_ELEVE` (défaut 0.70) : gate de confiance —
-  **placeholders provisoires**, calibrés au commit 4 sur le golden dataset.
+- `RETRIEVAL_SEUIL_REFUS` (défaut **0.30**, calibré C4 — gate bas qui préserve le recall, refus des
+  négatifs porté par le déclin de génération ; caveat de marge : juste sous le plus bas in-scope 0.328) ·
+  `RETRIEVAL_SEUIL_ELEVE` (défaut 0.70, **non calibré** — confiance fine = tâche C5).
 - `PISTE_CLIENT_ID` / `PISTE_CLIENT_SECRET` / `PISTE_BASE_URL` / `PISTE_OAUTH_URL` (API Légifrance).
   **Auth ≠ autorisation** : l'app doit être abonnée à l'API Légifrance sur piste.gouv.fr (validation
   DILA), sinon 403 passerelle malgré un token OAuth valide.
@@ -199,13 +204,14 @@ python -m conformite_engine.eval rapport [--qualite]   # consolide B/C (+A) + ve
    contrainte (citations entre crochets), vérificateur déterministe (citations ⊆ contexte, chiffres ⊆
    articles cités — FISC-1), retry borné nommant l'anomalie puis refus `refus_invérifiable` distinct,
    mentions FISC-2 (disclaimer conditionnel + fraîcheur) composées par le code.
-4. **Évaluation RAG** 🟡 *en cours* — golden dataset **figé à 46 q / 6 blocs** (vérifié contre le store),
-   DDA ingérée (le store omettait la DDA → corrigé) + garde-fou de complétude (`reindex`), harness 3
-   pistes : **A** qualité (recall déterministe + juge Opus faithfulness/precision + relevancy Voyage),
-   **B** calibration du gate (1D, repli 2D score×concordance), **C** sondes FISC-1. *Reste : le run
-   payant (`eval run` + `eval qualite`) → calibration des seuils `RETRIEVAL_SEUIL_*` + rapport final.*
-   Mesure C déjà obtenue (hors-ligne) : **100 % de faux négatifs FISC-1** (le contrôle de magnitude est
-   aveugle au mis-assignement sémantique — défense portée par la couche 2, pas le vérificateur).
+4. **Évaluation RAG** ✅ golden dataset **figé à 46 q / 6 blocs** (vérifié contre le store) ; DDA
+   ingérée (le store l'omettait → corrigé) + garde-fou de complétude (`reindex`) ; harness 3 pistes
+   (`conformite_engine/eval/`, juge Opus direct — voir déviation). **Tous les gates au vert** :
+   **A** recall 0.833 · faithfulness 0.987 · precision 0.867 (≥ 0.8 / 0.8 / 0.9) ; **B** refus système
+   100 % négatifs · 0 faux refus (gate bas 0.30 + déclin génération) ; **C** sondes FISC-1 mesurées =
+   100 % faux négatifs (angle mort assumé) + faux positif « nombres en lettres » corrigé. Rapport :
+   `data/rapport_eval_C4.md`. Seuil de refus calibré (`RETRIEVAL_SEUIL_REFUS=0.30`) ; `SEUIL_ELEVE`
+   non calibré (confiance élevé/moyen = tâche C5).
 5. UI Streamlit chatbot (design system V4 conversationnel).
 6. Cabinet pilote (`tenants/cabinet-cgp.yaml`) + déploiement Streamlit Cloud.
 

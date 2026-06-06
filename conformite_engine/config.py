@@ -71,17 +71,26 @@ def get_rerank_model() -> str:
 
 
 def get_seuil_refus() -> float:
-    """Score reranker top-1 minimal pour répondre ; en deçà → « je ne sais pas ».
+    """Score reranker top-1 minimal pour répondre ; en deçà → « je ne sais pas » (refus de gate).
 
-    PLACEHOLDER provisoire (assumé temporaire) — la vraie valeur est calibrée au commit 4 sur le
-    golden dataset (viser 100 % de refus hors-corpus sans refus à tort). Valeur 0.50 fixée d'après le
-    smoke C2 (Voyage rerank-2) : in-scope observé ≥ 0.63, hors-scope ≤ 0.46 → seuil entre les deux.
+    CALIBRÉ au commit 4 sur le golden dataset = **0.30**. Raison : le score reranker ne sépare PAS
+    proprement in-scope et hors-corpus (négatifs jusqu'à 0.566, in-scope dès 0.328). Monter le gate
+    pour refuser tous les négatifs sacrifierait ~5 questions in-scope. On choisit donc un gate BAS qui
+    PRÉSERVE le recall, et on s'appuie sur la 2ᵉ couche (déclin de génération `refus_hors_contexte`)
+    pour refuser les négatifs : mesuré 100 % de refus négatifs au niveau SYSTÈME, 0 faux refus in-scope.
+    Caveat de MARGE : 0.30 est juste sous le plus bas score in-scope observé (0.328, av-deces-apres70) —
+    marge mince ; un futur article in-scope au score < 0.30 serait refusé à tort au gate. À re-calibrer
+    si le périmètre/le reranker change. `seuil_eleve` (confiance élevé/moyen) reste NON calibré (C5).
     """
-    return float(os.environ.get("RETRIEVAL_SEUIL_REFUS", "0.50"))
+    return float(os.environ.get("RETRIEVAL_SEUIL_REFUS", "0.30"))
 
 
 def get_seuil_eleve() -> float:
-    """Score reranker top-1 au-delà duquel la confiance peut être « élevée ». PLACEHOLDER (cf. C4)."""
+    """Score top-1 au-delà duquel la confiance peut être « élevée ».
+
+    NON calibré : la calibration de l'indicateur de confiance (élevé/moyen/faible) sur
+    `confiance_attendue` du golden est une tâche du commit 5 (UI). Reste à 0.70 d'ici là.
+    """
     return float(os.environ.get("RETRIEVAL_SEUIL_ELEVE", "0.70"))
 
 
