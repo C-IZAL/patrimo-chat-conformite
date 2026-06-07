@@ -146,3 +146,13 @@ def test_modele_erreur_runtime():
     assert m.cartes == ()
     assert m.assise == ""
     assert m.montre_lien_officiel is False
+
+
+def test_facade_reexporte_les_symboles_publics():
+    import ui
+    for nom in (
+        "CarteSource", "ModeleAffichage", "cartes_sources", "libelle_assise",
+        "est_refus", "montre_lien_officiel", "bloc_copie_markdown",
+        "modele_affichage", "modele_erreur_runtime", "textes",
+    ):
+        assert hasattr(ui, nom), nom
