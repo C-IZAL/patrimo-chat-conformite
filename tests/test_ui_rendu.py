@@ -82,3 +82,26 @@ def test_montre_lien_officiel_seulement_sur_refus_orientables():
     assert not rendu.montre_lien_officiel("refus_invérifiable")
     assert not rendu.montre_lien_officiel("répondu")
     assert not rendu.montre_lien_officiel("erreur_runtime")
+
+
+def test_bloc_copie_contient_question_reponse_sources_date():
+    rep = _rep(
+        question="Quelles obligations d'information ?",
+        texte="Le conseiller informe [L. 533-12 CMF].",
+        citations=("L. 533-12 CMF",),
+        disclaimer="Ne constitue pas un conseil juridique.",
+        hits=(_hit("L. 533-12 CMF"),),
+    )
+    md = rendu.bloc_copie_markdown(rep, date_consultation="2026-06-07")
+    assert "**Question** : Quelles obligations d'information ?" in md
+    assert "Le conseiller informe [L. 533-12 CMF]." in md
+    assert "- L. 533-12 CMF" in md
+    assert "Ne constitue pas un conseil juridique." in md
+    assert "Consulté le 2026-06-07" in md
+
+
+def test_bloc_copie_sans_sources_sur_refus():
+    rep = _rep(statut="refus_hors_corpus", texte="Je ne trouve pas…", citations=(), sources=(), hits=())
+    md = rendu.bloc_copie_markdown(rep, date_consultation="2026-06-07")
+    assert "**Sources**" not in md
+    assert "Je ne trouve pas…" in md

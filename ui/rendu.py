@@ -90,3 +90,19 @@ def montre_lien_officiel(genre: str) -> bool:
     """Lien officiel générique seulement quand orienter a du sens : rien de pertinent (hors_corpus) ou
     hors-sujet (hors_contexte). Pas sur `refus_invérifiable` (reformuler/préciser) ni en cas d'erreur."""
     return genre in _REFUS_ORIENTABLES
+
+
+def bloc_copie_markdown(rep: ReponseConforme, date_consultation: str) -> str:
+    """Bloc Markdown prêt à coller dans un dossier (question + réponse + sources + mentions + date).
+
+    `date_consultation` est passé en argument (pas de `datetime.now()` interne) → fonction PURE testable.
+    """
+    lignes = [f"**Question** : {rep.question}", "", f"**Réponse** : {rep.texte}"]
+    if rep.citations:
+        lignes += ["", "**Sources** :", *[f"- {ref}" for ref in rep.citations]]
+    if rep.disclaimer:
+        lignes += ["", f"_{rep.disclaimer}_"]
+    if rep.fraicheur:
+        lignes.append(f"_{rep.fraicheur}_")
+    lignes += ["", f"_Consulté le {date_consultation} — PATRIMO Chat Conformité._"]
+    return "\n".join(lignes)
