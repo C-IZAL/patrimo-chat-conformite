@@ -27,6 +27,17 @@ class CarteSource:
     url: str
 
 
+@dataclass(frozen=True)
+class ModeleAffichage:
+    genre: GenreAffichage
+    texte: str
+    cartes: tuple[CarteSource, ...]
+    assise: str            # "" si refus / erreur
+    disclaimer: str        # "" si refus / erreur
+    fraicheur: str         # "" si refus / erreur
+    montre_lien_officiel: bool
+
+
 def _tronquer(texte: str, limite: int = _EXTRAIT_MAX) -> str:
     texte = " ".join((texte or "").split())
     return texte if len(texte) <= limite else texte[:limite].rstrip() + "…"
@@ -106,3 +117,35 @@ def bloc_copie_markdown(rep: ReponseConforme, date_consultation: str) -> str:
         lignes.append(f"_{rep.fraicheur}_")
     lignes += ["", f"_Consulté le {date_consultation} — PATRIMO Chat Conformité._"]
     return "\n".join(lignes)
+
+
+def modele_affichage(rep: ReponseConforme) -> ModeleAffichage:
+    """Modèle d'affichage unique consommé par app.py. Aucune décision métier ici : on PROJETTE."""
+    if rep.statut == "répondu":
+        return ModeleAffichage(
+            genre="répondu",
+            texte=rep.texte,
+            cartes=cartes_sources(rep),
+            assise=libelle_assise(rep),
+            disclaimer=rep.disclaimer,
+            fraicheur=rep.fraicheur,
+            montre_lien_officiel=False,
+        )
+    return ModeleAffichage(
+        genre=rep.statut,
+        texte=rep.texte,
+        cartes=(),
+        assise="",
+        disclaimer="",
+        fraicheur="",
+        montre_lien_officiel=montre_lien_officiel(rep.statut),
+    )
+
+
+def modele_erreur_runtime(message: str) -> ModeleAffichage:
+    """Modèle pour un incident technique (le moteur a LEVÉ, pas rendu de ReponseConforme).
+    Distinct d'un refus : ne jamais afficher « je ne sais pas » sur une erreur."""
+    return ModeleAffichage(
+        genre="erreur_runtime", texte=message, cartes=(), assise="",
+        disclaimer="", fraicheur="", montre_lien_officiel=False,
+    )

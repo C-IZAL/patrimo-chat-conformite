@@ -105,3 +105,44 @@ def test_bloc_copie_sans_sources_sur_refus():
     md = rendu.bloc_copie_markdown(rep, date_consultation="2026-06-07")
     assert "**Sources**" not in md
     assert "Je ne trouve pas…" in md
+
+
+def test_modele_repondu_complet():
+    rep = _rep(
+        statut="répondu", citations=("L. 533-12 CMF",), sources=("CMF",),
+        disclaimer="Ne constitue pas un conseil juridique.", fraicheur="À jour au 2026.",
+        hits=(_hit("L. 533-12 CMF"),),
+    )
+    m = rendu.modele_affichage(rep)
+    assert m.genre == "répondu"
+    assert len(m.cartes) == 1
+    assert m.assise == "Réponse appuyée sur 1 article, 1 source."
+    assert m.disclaimer == "Ne constitue pas un conseil juridique."
+    assert m.fraicheur == "À jour au 2026."
+    assert m.montre_lien_officiel is False
+
+
+def test_modele_refus_hors_contexte():
+    rep = _rep(statut="refus_hors_contexte", texte="Hors sujet.", citations=(), sources=(), hits=())
+    m = rendu.modele_affichage(rep)
+    assert m.genre == "refus_hors_contexte"
+    assert m.cartes == ()
+    assert m.assise == ""
+    assert m.disclaimer == ""
+    assert m.montre_lien_officiel is True
+
+
+def test_modele_refus_inverifiable_pas_de_lien():
+    rep = _rep(statut="refus_invérifiable", texte="Insourçable.", citations=(), sources=(), hits=())
+    m = rendu.modele_affichage(rep)
+    assert m.genre == "refus_invérifiable"
+    assert m.montre_lien_officiel is False
+
+
+def test_modele_erreur_runtime():
+    m = rendu.modele_erreur_runtime("Incident technique.")
+    assert m.genre == "erreur_runtime"
+    assert m.texte == "Incident technique."
+    assert m.cartes == ()
+    assert m.assise == ""
+    assert m.montre_lien_officiel is False
