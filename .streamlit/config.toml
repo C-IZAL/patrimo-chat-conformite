@@ -1,0 +1,6 @@
+# Thème PATRIMO V3 « Bleu & acier » (design system, tokens partagés C1-C6).
+[theme]
+primaryColor = "#023E7D"
+backgroundColor = "#F4F6F9"
+secondaryBackgroundColor = "#E7ECF2"
+textColor = "#001233"
