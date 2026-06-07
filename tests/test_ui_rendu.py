@@ -1,0 +1,49 @@
+"""Tests offline des fonctions PURES de rendu (aucun Streamlit, aucun réseau)."""
+from __future__ import annotations
+
+from conformite_engine import Hit, ReponseConforme
+from ui import rendu
+
+
+def _hit(reference, source="CMF", texte="extrait du chunk", parent="texte complet de l'article",
+         url="https://www.legifrance.gouv.fr/x"):
+    return Hit(
+        reference=reference, source=source, score=0.9, texte=texte,
+        parent_id="p-" + reference, parent_reference=reference, parent_texte=parent,
+        url=url, date_vigueur="2026-01-01",
+    )
+
+
+def _rep(statut="répondu", question="Question ?", texte="Réponse [L. 533-12 CMF].",
+         niveau="moyen", citations=("L. 533-12 CMF",), sources=("CMF",),
+         disclaimer="", fraicheur="", hits=None):
+    return ReponseConforme(
+        question=question, statut=statut, texte=texte, niveau_confiance=niveau,
+        citations=citations, sources=sources, disclaimer=disclaimer, fraicheur=fraicheur,
+        anomalies=(), retry_effectue=False,
+        hits=hits if hits is not None else (_hit("L. 533-12 CMF"),),
+    )
+
+
+def test_cartes_une_par_article_cite():
+    rep = _rep(citations=("L. 533-12 CMF",), hits=(_hit("L. 533-12 CMF", url="https://leg/533"),))
+    cartes = rendu.cartes_sources(rep)
+    assert len(cartes) == 1
+    assert cartes[0].reference == "L. 533-12 CMF"
+    assert cartes[0].source == "CMF"
+    assert cartes[0].url == "https://leg/533"
+    assert cartes[0].extrait  # non vide
+
+
+def test_cartes_dedoublonnees_au_grain_article():
+    # deux citations du même article (avec/sans paragraphe) → une seule carte
+    rep = _rep(
+        citations=("L. 533-12, II CMF", "L. 533-12 CMF"),
+        hits=(_hit("L. 533-12 CMF"),),
+    )
+    assert len(rendu.cartes_sources(rep)) == 1
+
+
+def test_cartes_vides_sur_refus():
+    rep = _rep(statut="refus_hors_corpus", texte="…", citations=(), sources=(), hits=())
+    assert rendu.cartes_sources(rep) == ()
