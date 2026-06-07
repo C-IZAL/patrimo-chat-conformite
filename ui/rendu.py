@@ -61,3 +61,18 @@ def cartes_sources(rep: ReponseConforme) -> tuple[CarteSource, ...]:
             url=h.url,
         ))
     return tuple(cartes)
+
+
+def libelle_assise(rep: ReponseConforme) -> str:
+    """Indice d'ASSISE factuel et NEUTRE (D1 — descriptif, sans jugement de valeur).
+
+    Décrit l'appui observable de la réponse : nb d'articles cités distincts + nb de familles de source.
+    Aucun mot « confiance », aucun badge de valeur — le signal reranker ne porte pas un jugement fiable
+    (voir docs/cadrage-commit5-ui.md §6). Si la variante « 2 niveaux corroboration » est confirmée par
+    la revue, c'est l'UNIQUE fonction à modifier.
+    """
+    n_articles = len({c for c in (cle_reference(r) for r in rep.citations) if c})
+    n_sources = len(rep.sources)
+    art = "article" if n_articles <= 1 else "articles"
+    src = "source" if n_sources <= 1 else "sources"
+    return f"Réponse appuyée sur {n_articles} {art}, {n_sources} {src}."

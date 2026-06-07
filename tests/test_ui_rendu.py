@@ -47,3 +47,21 @@ def test_cartes_dedoublonnees_au_grain_article():
 def test_cartes_vides_sur_refus():
     rep = _rep(statut="refus_hors_corpus", texte="…", citations=(), sources=(), hits=())
     assert rendu.cartes_sources(rep) == ()
+
+
+def test_assise_pluriel():
+    rep = _rep(citations=("L. 533-12 CMF", "L. 541-1 CMF"), sources=("CMF",),
+               hits=(_hit("L. 533-12 CMF"), _hit("L. 541-1 CMF")))
+    assert rendu.libelle_assise(rep) == "Réponse appuyée sur 2 articles, 1 source."
+
+
+def test_assise_singulier():
+    rep = _rep(citations=("L. 533-12 CMF",), sources=("CMF",), hits=(_hit("L. 533-12 CMF"),))
+    assert rendu.libelle_assise(rep) == "Réponse appuyée sur 1 article, 1 source."
+
+
+def test_assise_compte_articles_distincts():
+    # deux citations du même article comptent pour 1 article
+    rep = _rep(citations=("L. 533-12, II CMF", "L. 533-12 CMF"), sources=("CMF",),
+               hits=(_hit("L. 533-12 CMF"),))
+    assert rendu.libelle_assise(rep) == "Réponse appuyée sur 1 article, 1 source."
