@@ -65,3 +65,20 @@ def test_assise_compte_articles_distincts():
     rep = _rep(citations=("L. 533-12, II CMF", "L. 533-12 CMF"), sources=("CMF",),
                hits=(_hit("L. 533-12 CMF"),))
     assert rendu.libelle_assise(rep) == "Réponse appuyée sur 1 article, 1 source."
+
+
+def test_est_refus():
+    assert rendu.est_refus("refus_hors_corpus")
+    assert rendu.est_refus("refus_hors_contexte")
+    assert rendu.est_refus("refus_invérifiable")
+    assert not rendu.est_refus("répondu")
+    assert not rendu.est_refus("erreur_runtime")
+
+
+def test_montre_lien_officiel_seulement_sur_refus_orientables():
+    assert rendu.montre_lien_officiel("refus_hors_corpus")
+    assert rendu.montre_lien_officiel("refus_hors_contexte")
+    # invérifiable = « reformuler / préciser », pas d'orientation source ; répondu/erreur non plus
+    assert not rendu.montre_lien_officiel("refus_invérifiable")
+    assert not rendu.montre_lien_officiel("répondu")
+    assert not rendu.montre_lien_officiel("erreur_runtime")

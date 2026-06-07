@@ -76,3 +76,17 @@ def libelle_assise(rep: ReponseConforme) -> str:
     art = "article" if n_articles <= 1 else "articles"
     src = "source" if n_sources <= 1 else "sources"
     return f"Réponse appuyée sur {n_articles} {art}, {n_sources} {src}."
+
+
+_REFUS = frozenset({"refus_hors_corpus", "refus_hors_contexte", "refus_invérifiable"})
+_REFUS_ORIENTABLES = frozenset({"refus_hors_corpus", "refus_hors_contexte"})
+
+
+def est_refus(statut: str) -> bool:
+    return statut in _REFUS
+
+
+def montre_lien_officiel(genre: str) -> bool:
+    """Lien officiel générique seulement quand orienter a du sens : rien de pertinent (hors_corpus) ou
+    hors-sujet (hors_contexte). Pas sur `refus_invérifiable` (reformuler/préciser) ni en cas d'erreur."""
+    return genre in _REFUS_ORIENTABLES
