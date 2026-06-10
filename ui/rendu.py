@@ -6,10 +6,16 @@ par le moteur et lus depuis `ReponseConforme`. Voir docs/cadrage-commit5-ui.md.
 """
 from __future__ import annotations
 
+import html
+import re
 from dataclasses import dataclass
 from typing import Literal
 
 from conformite_engine import Hit, ReponseConforme, cle_reference
+
+_BALISE_HTML = re.compile(r"<[^>]+>")
+_BLANCS_HORS_NL = re.compile(r"[^\S\n]+")   # tout blanc sauf le saut de ligne (espaces, tabs, nbsp, fines)
+_PARAGRAPHES = re.compile(r"\n\s*\n+")      # séparateur de paragraphes : 2+ sauts de ligne
 
 GenreAffichage = Literal[
     "répondu", "refus_hors_corpus", "refus_hors_contexte", "refus_invérifiable", "erreur_runtime"
@@ -43,6 +49,25 @@ def _tronquer(texte: str, limite: int = _EXTRAIT_MAX) -> str:
     return texte if len(texte) <= limite else texte[:limite].rstrip() + "…"
 
 
+def nettoyer_texte_source(texte: str) -> str:
+    """Rend un texte d'article AUSSI propre que la synthèse, pour l'affichage (fonction PURE).
+
+    Le corpus indexé ne contient PAS de balises HTML (vérifié) — le strip est défensif (protège si une
+    future source HTML en réintroduisait, et double l'anti-XSS). Le vrai problème d'affichage vient des
+    retours-ligne SIMPLES (soft-wrap PDF/EUR-Lex) que Markdown écrase, et des blancs insécables. On :
+      1. dé-échappe les entités HTML (`&amp;`, `&#160;`…) puis retire les balises résiduelles ;
+      2. recompose en paragraphes : `\\n` simple intra-paragraphe → espace, `\\n\\n+` = vraie coupure ;
+      3. normalise les blancs (espaces multiples, insécables `\\u00a0`/`\\u202f`, tabulations) → espace.
+    """
+    texte = _BALISE_HTML.sub(" ", html.unescape(texte or ""))
+    paragraphes = []
+    for bloc in _PARAGRAPHES.split(texte):
+        propre = _BLANCS_HORS_NL.sub(" ", bloc.replace("\n", " ")).strip()
+        if propre:
+            paragraphes.append(propre)
+    return "\n\n".join(paragraphes)
+
+
 def cartes_sources(rep: ReponseConforme) -> tuple[CarteSource, ...]:
     """Une carte par article RÉELLEMENT CITÉ (pas par hit brut), dédoublonnée au grain article.
 
@@ -67,8 +92,8 @@ def cartes_sources(rep: ReponseConforme) -> tuple[CarteSource, ...]:
         cartes.append(CarteSource(
             reference=ref,
             source=h.source,
-            extrait=_tronquer(h.texte or h.parent_texte),
-            texte_integral=h.parent_texte or h.texte,
+            extrait=_tronquer(nettoyer_texte_source(h.texte or h.parent_texte)),
+            texte_integral=nettoyer_texte_source(h.parent_texte or h.texte),
             url=h.url,
         ))
     return tuple(cartes)

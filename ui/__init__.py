@@ -14,6 +14,7 @@ from .rendu import (
     modele_affichage,
     modele_erreur_runtime,
     montre_lien_officiel,
+    nettoyer_texte_source,
 )
 
 __all__ = [
@@ -26,5 +27,6 @@ __all__ = [
     "modele_affichage",
     "modele_erreur_runtime",
     "montre_lien_officiel",
+    "nettoyer_texte_source",
     "textes",
 ]

@@ -153,6 +153,36 @@ def test_facade_reexporte_les_symboles_publics():
     for nom in (
         "CarteSource", "ModeleAffichage", "cartes_sources", "libelle_assise",
         "est_refus", "montre_lien_officiel", "bloc_copie_markdown",
-        "modele_affichage", "modele_erreur_runtime", "textes",
+        "modele_affichage", "modele_erreur_runtime", "nettoyer_texte_source", "textes",
     ):
         assert hasattr(ui, nom), nom
+
+
+def test_nettoyer_strip_balises_html():
+    sale = "Texte <p>avec</p> des <br/> balises résiduelles."
+    assert rendu.nettoyer_texte_source(sale) == "Texte avec des balises résiduelles."
+
+
+def test_nettoyer_desentite_et_espaces_insecables():
+    #   = espace insécable,   = espace fine insécable (fréquente avant € en français)
+    assert rendu.nettoyer_texte_source("1 500 € &amp; plus") == "1 500 € & plus"
+
+
+def test_nettoyer_joint_les_retours_ligne_simples():
+    assert rendu.nettoyer_texte_source("ligne un\nligne deux") == "ligne un ligne deux"
+
+
+def test_nettoyer_preserve_les_paragraphes():
+    assert rendu.nettoyer_texte_source("Para un.\n\nPara deux.") == "Para un.\n\nPara deux."
+
+
+def test_nettoyer_collapse_espaces_et_lignes_multiples():
+    assert rendu.nettoyer_texte_source("a    b\n\n\n\nc") == "a b\n\nc"
+
+
+def test_cartes_nettoie_le_texte_integral():
+    rep = _rep(citations=("L. 533-12 CMF",),
+               hits=(_hit("L. 533-12 CMF", parent="Article.<br/>\n\nAlinéa  un\nsuite."),))
+    carte = rendu.cartes_sources(rep)[0]
+    assert "<" not in carte.texte_integral
+    assert carte.texte_integral == "Article.\n\nAlinéa un suite."
