@@ -75,6 +75,11 @@ data/
   raw/                             # dumps grande échelle + cache loader (TOC, articles) (gitignored)
 chroma/                            # vector store persisté (gitignored)
 tenants/                           # cabinet-cgp.yaml = commit 6
+app.py                             # UI Streamlit mince (commit 5) — consomme ReponseConforme, zéro métier
+ui/                                # couche présentation PURE (testable offline) — dépend du moteur, jamais l'inverse
+  textes.py                        # chaînes d'interface (branding inline C5 → tenant YAML C6)
+  rendu.py                         # ReponseConforme → ModeleAffichage + CarteSource + nettoyage + bloc copie (pur)
+.streamlit/config.toml             # thème — tokens PATRIMO V3 « Bleu & acier »
 tests/                             # pytest, 100 % offline
 conftest.py                        # ancrage rootdir pytest
 ```
@@ -128,7 +133,10 @@ conftest.py                        # ancrage rootdir pytest
   score reranker ne sépare pas proprement in-scope/hors-corpus) : (1) gate **bas** (`seuil_refus=0.30`,
   calibré) qui **préserve le recall** in-scope ; (2) **déclin de génération** (`refus_hors_contexte`,
   GEN-1) qui refuse les négatifs passant le gate. Mesuré : 100 % de refus négatifs au niveau **système**,
-  0 faux refus in-scope. `seuil_eleve` (0.70) **non calibré** → confiance fine = tâche C5.
+  0 faux refus in-scope. `seuil_eleve` (0.70) **déprécié au C5** : la confiance fine à 3 niveaux n'est
+  pas tenable (le signal reranker ne sépare pas — 39 % d'accord avec `confiance_attendue`, plages
+  chevauchantes) → l'UI affiche un indice d'**assise** descriptif neutre (décompte d'articles/sources
+  cités), pas un badge de valeur. Voir `docs/cadrage-commit5-ui.md` §6.
 
 ## Variables d'environnement
 
@@ -192,6 +200,9 @@ python -m conformite_engine.eval sondes       # Piste C : taux de faux négatifs
 python -m conformite_engine.eval run          # passe le golden dans le pipeline → cache (PAYANT : Voyage+Anthropic)
 python -m conformite_engine.eval qualite       # Piste A : recall + faithfulness/precision (juge OPUS, PAYANT)
 python -m conformite_engine.eval rapport [--qualite]   # consolide B/C (+A) + verdict des gates
+
+# UI Streamlit (commit 5) — nécessite VOYAGE + ANTHROPIC + un store chroma/ indexé
+streamlit run app.py                                   # http://localhost:8501
 ```
 
 ## Roadmap commits
@@ -212,7 +223,14 @@ python -m conformite_engine.eval rapport [--qualite]   # consolide B/C (+A) + ve
    100 % faux négatifs (angle mort assumé) + faux positif « nombres en lettres » corrigé. Rapport :
    `data/rapport_eval_C4.md`. Seuil de refus calibré (`RETRIEVAL_SEUIL_REFUS=0.30`) ; `SEUIL_ELEVE`
    non calibré (confiance élevé/moyen = tâche C5).
-5. UI Streamlit chatbot (design system V4 conversationnel).
+5. **UI Streamlit chatbot** ✅ `app.py` mince + package `ui/` PUR (rendu testable offline) + thème V3.
+   Transcript **stateless** (le moteur est sans état), 5 suggestions, cartes des articles **cités**
+   (expandables, texte source nettoyé à l'affichage), bloc copie repliable, disclaimer produit gravé.
+   Les 4 statuts moteur rendus distinctement + un état **erreur runtime** (incident technique ≠ « je ne
+   sais pas »). **Indicateur de confiance reconçu** : descriptif NEUTRE « appuyée sur N articles, M
+   sources » — le score reranker ne sépare pas les 3 niveaux annotés (39 % d'accord, plages
+   chevauchantes, médianes inversées ; cf. `docs/cadrage-commit5-ui.md` §6) → `RETRIEVAL_SEUIL_ELEVE`
+   **déprécié** (non utilisé par l'UI). Cadrage + plan : `docs/cadrage-commit5-ui.md`, `docs/plan-commit5-ui.md`.
 6. Cabinet pilote (`tenants/cabinet-cgp.yaml`) + déploiement Streamlit Cloud.
 
 **Déviation de cadrage (commit 4)** : le juge de qualité prévu était `ragas`. ragas 0.4.3 est
