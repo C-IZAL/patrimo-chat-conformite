@@ -23,6 +23,7 @@ SUGGESTIONS = (
 
 PLACEHOLDER_SAISIE = "Posez votre question réglementaire…"
 TITRE_SOURCES = "Sources"
+LIBELLE_COPIE = "Copier la réponse"
 
 # Disclaimer PRODUIT gravé (toujours présent en pied de page), distinct du disclaimer MÉTIER composé
 # par mentions.py et porté dans ReponseConforme.disclaimer.
