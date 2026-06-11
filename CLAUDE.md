@@ -74,11 +74,13 @@ data/
   mini_corpus/{codes,amf,dda}/     # fixtures committées (échantillon) — base des tests offline
   raw/                             # dumps grande échelle + cache loader (TOC, articles) (gitignored)
 chroma/                            # vector store persisté (gitignored)
-tenants/                           # cabinet-cgp.yaml = commit 6
+tenants/cabinet-cgp.yaml           # tenant pilote MINCE : nom_cabinet (+ option lien_officiel_url) — commit 6
 app.py                             # UI Streamlit mince (commit 5) — consomme ReponseConforme, zéro métier
+smoke_e2e.py                       # smoke end-to-end (réseau) : tenant + store + 1 in-scope + 1 hors-corpus — commit 6
 ui/                                # couche présentation PURE (testable offline) — dépend du moteur, jamais l'inverse
-  textes.py                        # chaînes d'interface (branding inline C5 → tenant YAML C6)
+  textes.py                        # chaînes d'interface PRODUIT (titre/baseline gravés ; seul nom_cabinet en tenant)
   rendu.py                         # ReponseConforme → ModeleAffichage + CarteSource + nettoyage + bloc copie (pur)
+  tenant.py                        # loader tenant PUR (branding par cabinet, fail-fast) — commit 6
 .streamlit/config.toml             # thème — tokens PATRIMO V3 « Bleu & acier »
 tests/                             # pytest, 100 % offline
 conftest.py                        # ancrage rootdir pytest
@@ -150,7 +152,8 @@ conftest.py                        # ancrage rootdir pytest
 - `VOYAGE_RERANK_MODEL` (défaut `rerank-2`) : reranker du retrieval (commit 2).
 - `RETRIEVAL_SEUIL_REFUS` (défaut **0.30**, calibré C4 — gate bas qui préserve le recall, refus des
   négatifs porté par le déclin de génération ; caveat de marge : juste sous le plus bas in-scope 0.328) ·
-  `RETRIEVAL_SEUIL_ELEVE` (défaut 0.70, **non calibré** — confiance fine = tâche C5).
+  `RETRIEVAL_SEUIL_ELEVE` (défaut 0.70, **déprécié C5** — indice d'assise descriptif neutre, voir RET-1).
+- `TENANT_CONFIG` (optionnelle, défaut `tenants/cabinet-cgp.yaml`) — tenant lu par `app.py` et `smoke_e2e.py`.
 - `PISTE_CLIENT_ID` / `PISTE_CLIENT_SECRET` / `PISTE_BASE_URL` / `PISTE_OAUTH_URL` (API Légifrance).
   **Auth ≠ autorisation** : l'app doit être abonnée à l'API Légifrance sur piste.gouv.fr (validation
   DILA), sinon 403 passerelle malgré un token OAuth valide.
@@ -203,6 +206,9 @@ python -m conformite_engine.eval rapport [--qualite]   # consolide B/C (+A) + ve
 
 # UI Streamlit (commit 5) — nécessite VOYAGE + ANTHROPIC + un store chroma/ indexé
 streamlit run app.py                                   # http://localhost:8501
+
+# Smoke end-to-end (commit 6, réseau PAYANT) — valide tenant + store committé + pipeline réel
+python smoke_e2e.py
 ```
 
 ## Roadmap commits
@@ -231,7 +237,11 @@ streamlit run app.py                                   # http://localhost:8501
    sources » — le score reranker ne sépare pas les 3 niveaux annotés (39 % d'accord, plages
    chevauchantes, médianes inversées ; cf. `docs/cadrage-commit5-ui.md` §6) → `RETRIEVAL_SEUIL_ELEVE`
    **déprécié** (non utilisé par l'UI). Cadrage + plan : `docs/cadrage-commit5-ui.md`, `docs/plan-commit5-ui.md`.
-6. Cabinet pilote (`tenants/cabinet-cgp.yaml`) + déploiement Streamlit Cloud.
+6. **Cabinet pilote + déploiement** ✅ tenant MINCE `tenants/cabinet-cgp.yaml` (seul `nom_cabinet`
+   externalisé ; titre + baseline PRODUIT restent gravés, PATRIMO en avant) + loader fail-fast
+   `ui/tenant.py` ; **store `chroma/` committé** (autonomie Streamlit Cloud, corpus borné + public) ;
+   smoke end-to-end (`smoke_e2e.py`) ; README acheteur. Déploiement Streamlit Cloud = runbook ci-dessous.
+   Cadrage + plan : `docs/cadrage-commit6.md`, `docs/plan-commit6.md`. **Cycle C4 clos.**
 
 **Déviation de cadrage (commit 4)** : le juge de qualité prévu était `ragas`. ragas 0.4.3 est
 structurellement incompatible avec l'env épinglé (force langchain-0.3, downgrade `openai` 2→1, conflit
@@ -243,3 +253,15 @@ Déviation justifiée analogue à « Voyage rerank-2 vs Cohere ».
 
 - Validation du diff par Corentin **AVANT chaque `git commit`** (présenter `git status` + `git diff`).
 - Phase formation/mini-corpus AVANT l'ingestion grandeur nature (risque #7 : ne pas se précipiter).
+
+## Runbook — store committé & déploiement (commit 6)
+
+- **Store committé** : `chroma/` est versionné (l'app déployée le lit directement, aucune ré-indexation
+  en ligne — ré-indexer coûterait du Voyage à chaque cold-start, ajouterait de la latence et imposerait
+  les identifiants PISTE dans le cloud). **Après toute ré-ingestion** (loi de finances, changement de
+  périmètre) : relancer `reindex --all`, **re-committer `chroma/`** ET `data/corpus_manifest.json`
+  ensemble. (PISTE prod est fonctionnel depuis 2026-06 — le blocage 403/DILA est levé.)
+- **Déploiement Streamlit Cloud** : repo public → `share.streamlit.io` (app `app.py`, branche `main`) →
+  secrets root-level `VOYAGE_API_KEY`, `ANTHROPIC_API_KEY` (+ option `ANTHROPIC_MODEL`, `TENANT_CONFIG`).
+  **PISTE inutile en prod** (store pré-construit). SEC-1 tient : les secrets Streamlit Cloud sont exposés
+  comme variables d'environnement → lus via `os.environ`, jamais `st.secrets`.
