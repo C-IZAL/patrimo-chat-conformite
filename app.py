@@ -21,6 +21,7 @@ from conformite_engine.ingestion.reranker import get_reranker
 from conformite_engine.retrieval import Retriever
 import ui
 from ui import textes
+from ui.tenant import ConfigTenantInvalide, charger_config_tenant
 
 _CHROMA = str(Path(__file__).resolve().parent / "chroma")
 
@@ -73,6 +74,14 @@ except CleApiManquante as exc:
     st.stop()
 
 try:
+    tenant = charger_config_tenant()
+except ConfigTenantInvalide as exc:
+    st.error(f"Configuration cabinet invalide : {exc}")
+    st.stop()
+
+_LIEN_OFFICIEL = tenant.lien_officiel_url or textes.LIEN_OFFICIEL_URL
+
+try:
     generateur, nb_chunks = _charger_generateur()
 except Exception as exc:  # store illisible / dépendance manquante → message clair, pas de stacktrace
     st.error(f"{textes.MSG_STORE_VIDE}\n\n({exc})")
@@ -85,6 +94,7 @@ if nb_chunks == 0:
 # ── En-tête ────────────────────────────────────────────────────────────────────
 st.title(textes.TITRE)
 st.caption(textes.BASELINE)
+st.caption(f"Déployé pour {tenant.nom_cabinet}")
 st.caption(textes.INDICE_STATELESS)
 st.divider()
 
@@ -102,7 +112,7 @@ def _rendre_assistant(modele: ui.ModeleAffichage, copie: str) -> None:
             st.info(modele.texte)
             if modele.montre_lien_officiel:
                 st.caption(textes.ORIENTATION_REFUS)
-                st.link_button(textes.LIEN_OFFICIEL_LIBELLE, textes.LIEN_OFFICIEL_URL)
+                st.link_button(textes.LIEN_OFFICIEL_LIBELLE, _LIEN_OFFICIEL)
             return
         # répondu : synthèse → sources → assise → mentions → copie
         st.markdown(modele.texte)  # sortie LLM : st.markdown SANS unsafe_allow_html (anti-XSS)
