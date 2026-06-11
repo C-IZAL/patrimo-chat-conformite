@@ -1,0 +1,9 @@
+# Tenant pilote — Cabinet CGP (continuité C3).
+# MINCE par conception : seul le vrai variable-par-cabinet vit ici. Le titre + la baseline PRODUIT
+# (PATRIMO en avant) restent gravés dans ui/textes.py ; les mentions de conformité / refus aussi.
+meta:
+  slug: cabinet-cgp
+branding:
+  nom_cabinet: "Cabinet CGP"
+  # Optionnel : lien officiel générique proposé en orientation sur un refus (sinon défaut produit).
+  lien_officiel_url: "https://www.legifrance.gouv.fr"
