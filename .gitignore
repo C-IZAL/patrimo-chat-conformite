@@ -9,8 +9,8 @@ __pycache__/
 .env
 .env.local
 
-# Vector store (artefact runtime, régénéré par l'indexer)
-chroma/
+# Vector store : COMMITTÉ depuis le commit 6 (autonomie Streamlit Cloud sans ré-indexation en ligne).
+# NE PAS ré-ignorer. Runbook : re-committer chroma/ après chaque ré-ingestion (loi de finances/périmètre).
 
 # Logs d'exécution (smoke, fetch loader…) — artefacts runtime
 *.log
