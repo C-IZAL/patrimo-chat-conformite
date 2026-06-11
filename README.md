@@ -4,7 +4,7 @@ Assistant conversationnel **RAG** sur la réglementation des CGP français (doct
 du Code monétaire et financier, DDA, fiscalité patrimoniale CGI bornée). Chaque réponse est **sourcée
 article par article**, ou l'assistant dit explicitement **« je ne sais pas »** plutôt que d'inventer.
 
-> Démo en ligne : <!-- URL_DEMO --> _(à compléter après déploiement)_
+> Démo en ligne : https://patrimo-chat-conformite.streamlit.app/
 
 ## Pour un cabinet
 
